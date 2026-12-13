@@ -1,0 +1,29 @@
+# segredos: NUNCA sobem
+.env
+*.env
+client_secret*.json
+token*.json
+credenciais/
+# gerados a cada vídeo
+**/voz/
+**/audio/
+**/render/
+*.mp4
+*.wav
+*.mp3
+modelos/
+__pycache__/
+*.pyc
+pesquisa/
+
+# react-virais
+projetos/
+entrada/*
+!entrada/LEIA.txt
+exemplo/entrada/*
+!exemplo/entrada/LEIA.txt
+sons_teste/
+*.mov
+*.m4a
+aprendizados/*
+!aprendizados/_modelo.md

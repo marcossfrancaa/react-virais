@@ -1,0 +1,43 @@
+# Mudanças
+
+## 2026.12.13.7
+- Repositório aberto ao público: a skill ficou genérica, sem dados de um canal específico. Os números e aprendizados de cada canal ficam em `aprendizados/` (fora do GitHub), não no repositório.
+
+## 2026.12.13.6
+- **Sempre o master na postagem** (regra de monetização): suba o vídeo do `render/` como saiu, 1080x1920 ou 1920x1080 a 60 quadros por segundo; nunca versão comprimida ou reduzida pra caber em limite de envio. Novo `confere_envio.py` confere com ffprobe resolução, quadros e metadados antes de postar ("PODE POSTAR" ou "NÃO POSTE"), e o `medir.py` ganhou a meta "qualidade master". Se a ferramenta de envio não aceitar o master, quem escolhe o arquivo é a pessoa.
+- **60 quadros por segundo**: o react passa a sair em 60 fps (antes 30), no padrão das outras skills. `FPS=30` na frente só pra rascunho.
+
+## 2026.12.13.5
+- **Metadados limpos (passo fixo):** o `render.py` entrega todo vídeo e a capa/thumb sem nome de programa, data, codificador ou EXIF (`-map_metadata -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact`, e o vídeo principal passa por uma limpeza no fim). Novo `limpa.py` pra limpar qualquer arquivo que saiu de outro jeito, e o `medir.py` ganhou a meta "metadados limpos" (confere com ffprobe).
+- **Pergunta de conteúdo alterado/sintético ao postar:** fica em **Não** por padrão; **Sim** só quando o vídeo parece real (voz clonada de pessoa real, cena realista, pessoa real dizendo o que não disse), como diz o YouTube. Sua gravação de verdade e o trecho original sem alteração são Não.
+
+## 2026.12.13.4
+- Voz grátis (Kokoro) no idioma do vídeo: `"idioma"` no react.json (`"pt"`, `"en"`...) e, se quiser, `"voz_kokoro"`. Antes era sempre português.
+- Busca de palavras-chave (`seo.py`): pesquisa no idioma e no país do react.json (inglês = EUA). Se a busca for bloqueada, avisa em vez de voltar vazia calada.
+- Nada trava: sem acesso ao Studio e sem prints (ou num teste), a análise de 48 h é pulada com um aviso de uma linha, sem parar pra perguntar; se a atualização falhar ou não tiver internet, avisa e segue com a versão daqui.
+- Legenda: espaço entre palavras um pouco maior, pra palavra falada (que cresce) não encostar na vizinha.
+- Loop: o áudio de cada plataforma não corta mais o fim do vídeo (completa com silêncio).
+- Depois de postar: pôr o vídeo na playlist do tema (no YouTube não é automático); a skill diz qual ou entrega nome e descrição de uma nova.
+- Postagem: título = gancho + o termo que as pessoas buscam; hashtags específicas do formato (nada de #shorts, #funny, #viral); tags só do que está no vídeo; responder sempre a pergunta de conteúdo alterado/IA.
+
+## 2026.12.13.3
+- Canal do YouTube: arte do canal (foto, capa, marca d'água) no mesmo estilo dos vídeos; descrição, palavras-chave e tags falando do estilo real (tag que não bate conta como spam).
+- Capa do canal: título e personagens só na faixa central, nada de texto pequeno. E-mail de contato só o de parcerias, nunca o pessoal.
+- Palavras-chave do canal conferidas no autocompletar da busca do YouTube, trocando as que quase ninguém busca.
+- Configurações: "Desativar anúncios com base em interesses" desmarcado (marcado derruba a receita); dublagem automática, clipes e melhoria de vídeo e áudio ligados; verificação por SMS; marcação de produtos só depois da monetização.
+- Hashtags no YouTube: 1 ou 2 fixas do nicho + 1 que muda a cada vídeo. Descrição com CTA de inscrição e link da playlist.
+
+## 2026.12.13.2
+- Depois de postar: a skill entrega o primeiro comentário pronto (a pergunta do vídeo, nunca repetida) e o checklist pro dono:
+  comentar, fixar, curtir o comentário, curtir o vídeo, responder os primeiros.
+- YouTube: visibilidade sempre Pública (nunca "Não listado"), também nos padrões de envio.
+- Revisão do canal (checklist em `referencias/canal-youtube.md`), entregue pronta pra copiar com onde colar.
+
+## 2026.12.13.1
+- Primeira versão. Junta a skill reaction-video-editor (layout, caixa de jornal, legenda, esconder logo)
+  com as ferramentas da shorts-virais (capa no 1º quadro, volume por plataforma, SEO, métricas, atualização).
+- Regra principal de monetização: sua voz comentando em 20%+ do vídeo, original em pedaços de até 15 s.
+- Motor de animação em Python (render.py): pausa com congelado, círculo, risco, zoom, cartão, carimbo,
+  contador, legenda palavra por palavra, sons e trilha gerados, loop. Em pé: você em cima e o original
+  embaixo. Deitado: original na tela toda e você pequeno no canto, olhando pro vídeo.
+- medir.py confere tudo antes de postar.

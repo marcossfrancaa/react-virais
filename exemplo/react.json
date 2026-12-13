@@ -1,0 +1,117 @@
+{
+  "titulo": "Dar 10% é obrigação ou escolha?",
+  "nicho": "fé",
+  "idioma": "pt",
+  "tela": "vertical",
+  "plataformas": [
+    "tiktok",
+    "youtube",
+    "instagram"
+  ],
+  "principal": "entrada/original.mp4",
+  "principal_tem_legenda": false,
+  "eu": "entrada/eu.mp4",
+  "reacao": [
+    0.5,
+    3.5
+  ],
+  "olhar": "esquerda",
+  "enquadra": {
+    "principal": [
+      0.5,
+      0.45
+    ],
+    "eu": [
+      0.5,
+      0.4
+    ]
+  },
+  "esconder": [
+    {
+      "x": 0.8,
+      "y": 0.04,
+      "w": 0.17,
+      "h": 0.08
+    }
+  ],
+  "capa": "Dízimo é obrigação?",
+  "caixa": [
+    "PASTOR DISSE QUE",
+    "QUEM NÃO DÁ 10%",
+    "ROUBA DEUS?"
+  ],
+  "trilha": {
+    "semente": 4,
+    "volume_db": -26
+  },
+  "roteiro": [
+    {
+      "clipe": [
+        12.0,
+        22.5
+      ],
+      "zoom": [
+        4.2
+      ]
+    },
+    {
+      "eu": [
+        4.0,
+        11.0
+      ],
+      "risca": [
+        [
+          [
+            0.3,
+            0.82
+          ],
+          [
+            0.7,
+            0.82
+          ]
+        ]
+      ],
+      "texto": "O que você fala aqui (opcional; sem whisper vira a legenda).",
+      "circulo": [
+        0.55,
+        0.4
+      ],
+      "rotulo": "OLHA ISSO",
+      "ponto": "1/3"
+    },
+    {
+      "clipe": [
+        22.5,
+        31.0
+      ]
+    },
+    {
+      "eu": [
+        11.0,
+        19.5
+      ],
+      "cartao": {
+        "titulo": "MALAQUIAS 3:10",
+        "texto": "Tragam o dízimo todo ao depósito do templo.",
+        "fonte": "Bíblia",
+        "em": 0.8
+      }
+    },
+    {
+      "clipe": [
+        40.0,
+        49.0
+      ]
+    },
+    {
+      "eu": [
+        19.5,
+        27.0
+      ],
+      "carimbo": "ESCOLHA",
+      "punch": [
+        1.2
+      ]
+    }
+  ]
+}

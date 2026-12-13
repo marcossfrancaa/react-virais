@@ -1,0 +1,9 @@
+numpy
+pillow
+soundfile
+faster-whisper
+# opcional: voz gerada grátis (tools/voz.py)
+# kokoro-onnx
+# opcionais: métricas e pesquisa pela API do YouTube
+# google-api-python-client
+# google-auth-oauthlib

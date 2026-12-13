@@ -1,0 +1,174 @@
+---
+name: react-virais
+description: Monta react de Shorts/TikTok/Reels (e vídeo deitado do YouTube) com a VOZ do dono do canal comentando por cima de um vídeo, animações em Python no estilo dos reacts dos EUA (pausa com congelado, círculo, zoom, cartão de checagem, carimbo, legenda palavra por palavra, sons), capa no 1º quadro, loop, volume de cada plataforma e conferência de monetização antes de postar. Use quando a pessoa mandar um vídeo pra reagir, pedir react, corte comentado ou análise do canal de react.
+---
+
+# react-virais
+
+Skill de react comentado. Versão no arquivo `VERSAO`.
+
+## 0. Antes de tudo: versão
+Rode `python atualizar.py --checar`. Se tiver versão nova, avise a pessoa e rode `python atualizar.py`
+(guarda `.env`, `aprendizados/` e `projetos/`). Sem internet ou com qualquer erro na atualização: **não trave e não vá conferir na mão**; avise numa linha e siga com a versão que tem.
+
+## 1. Regra principal: monetização (vale mais que qualquer outra)
+O YouTube só paga react quando o vídeo tem **comentário de verdade** em cima do original. Conteúdo que
+"ganha visualização com reação sem voz", trecho longo sem nada seu ou vídeo repetido de molde é
+**conteúdo reutilizado / repetitivo** e trava a monetização do canal inteiro (ver `referencias/monetizacao-react.md`).
+
+Toda montagem segue:
+- **Sua voz comentando em pelo menos 20% do vídeo** (meta 25 a 40%). O `medir.py` reprova abaixo de 20%.
+- **Original em pedaços de até 15 s**, nunca mais de 20 s seguidos, e no máximo 75% do vídeo.
+- **Pelo menos 2 entradas suas**, cada uma acrescentando algo: opinião, versículo, dado, pergunta, contraponto.
+  Não vale só "olha isso" / "nossa".
+- A voz é a **sua gravação** (o padrão). Na postagem, a pergunta de conteúdo alterado ou sintético fica em **Não**;
+  **Sim** só quando o vídeo parece real: voz clonada de pessoa real (`tools/voz.py` com clone), avatar realista ou pessoa
+  real dizendo o que não disse (seção 7).
+- Evite trecho de TV, novela, show e jogo (Content ID bloqueia ou dá o dinheiro pro dono).
+- Nada de postar: a skill entrega os arquivos e o texto. **Quem posta é o dono do canal.**
+
+## 2. O que a pessoa manda
+1. O vídeo original (`principal`).
+2. A gravação dele comentando (`eu`), de preferência em pé, rosto inteiro, com alguns segundos calado no começo
+   (vira a reação dele ouvindo, em loop e sem som).
+3. Se não mandar a gravação, monte o roteiro e entregue o texto pra ele gravar; não invente a voz dele.
+
+## 3. Passo a passo
+1. Copie `exemplo/` pra `projetos/<nome>/` e ponha os vídeos em `projetos/<nome>/entrada/` (`original.mp4` e `eu.mp4`).
+2. `python tools/trechos.py projetos/<nome>`: mostra onde ele fala e onde fica calado (sugere o `reacao`)
+   e as frases do original.
+3. Escreva o `react.json` (seção 4). Alterne `clipe` e `eu`. Ele entra **logo depois da frase polêmica**
+   (o original congela ali).
+4. `python tools/render.py projetos/<nome>` (em pé; sai o master 1080x1920 a 60 quadros por segundo) e, se for também pro YouTube normal,
+   `TELA=horizontal python tools/render.py projetos/<nome>`.
+5. `python tools/medir.py projetos/<nome>` (e `TELA=horizontal ...`). Arrume toda FALHA e rode de novo.
+   **Metadados limpos (passo fixo, antes de entregar qualquer vídeo):** o `render.py` já entrega vídeos e capa sem nome de programa,
+   data, codificador ou EXIF (ffmpeg com `-map_metadata -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact`), e o `medir.py`
+   confere com ffprobe na meta "metadados limpos". Arquivo que saiu de outro jeito (editado, cortado, convertido) passa por
+   `python tools/limpa.py arquivo1 arquivo2...` antes de entregar.
+6. Olhe 6 quadros (início, cada pausa, fim) antes de entregar.
+7. Entregue: os vídeos, a capa, e **num único bloco de código** título + até 5 hashtags (seção 7).
+
+## 4. react.json
+```json
+{
+  "titulo": "Dar 10% é obrigação ou escolha?",
+  "nicho": "fé",
+  "idioma": "pt",
+  "tela": "vertical",
+  "plataformas": ["tiktok", "youtube", "instagram"],
+  "principal": "entrada/original.mp4",
+  "principal_tem_legenda": false,
+  "eu": "entrada/eu.mp4",
+  "reacao": [0.5, 3.5],
+  "olhar": "esquerda",
+  "enquadra": {"principal": [0.5, 0.45], "eu": [0.5, 0.4]},
+  "esconder": [{"x": 0.80, "y": 0.04, "w": 0.17, "h": 0.08}],
+  "capa": "Dízimo é obrigação?",
+  "caixa": ["PASTOR DISSE QUE", "QUEM NÃO DÁ 10%", "ROUBA DEUS?"],
+  "trilha": {"semente": 4, "volume_db": -26},
+  "roteiro": [
+    {"clipe": [12.0, 22.5], "zoom": [4.2]},
+    {"eu": [4.0, 11.0], "risca": [[[0.30, 0.82], [0.70, 0.82]]], "texto": "opcional: o que você fala, pra legenda sem whisper",
+     "circulo": [0.55, 0.40], "rotulo": "OLHA ISSO", "ponto": "1/3"},
+    {"clipe": [22.5, 31.0]},
+    {"eu": [11.0, 19.5], "cartao": {"titulo": "MALAQUIAS 3:10", "texto": "Tragam o dízimo todo ao depósito do templo.", "fonte": "Bíblia", "em": 0.8}},
+    {"clipe": [40.0, 49.0]},
+    {"eu": [19.5, 27.0], "carimbo": "ESCOLHA", "punch": [1.2]}
+  ]
+}
+```
+- `idioma` = idioma do vídeo ("pt", "en", "es"...): a legenda, a voz grátis (Kokoro, com `"voz_kokoro"` se quiser outra; em inglês `am_adam`, `af_heart`) e o `seo.py` (que pesquisa no país do idioma) seguem ele.
+- `clipe: [ini, fim]` = trecho do original (segundos do arquivo). `zoom` = punch-in nesses segundos do bloco.
+- `eu: [ini, fim]` = trecho da sua gravação. Enquanto você fala o original fica **congelado** (cor lavada,
+  aproximando devagar, selo PAUSEI) e sua tela cresce.
+- Efeitos do seu bloco (use 1 ou 2 por bloco, variando): `circulo` (ponto no original, 0 a 1) + `rotulo`;
+  `risca` (lista de traços `[[x0, y0], [x1, y1]]` no original, 0 a 1: risca ou sublinha à mão, um depois do outro);
+  `cartao` (checagem: título, texto até ~70 letras, fonte); `carimbo` (1 palavra, entra com tremida e
+  estrondo); `ponto` ("1/3", "2/3"...); `punch` (zoom rápido em você).
+- `esconder`: logo, @ ou marca d'água do original (frações do vídeo original). Fica borrado.
+- `principal_tem_legenda: true` quando o original já tem legenda gravada: aí só as suas falas ganham legenda.
+- `trilha`: trilha original gerada pela própria skill (sem direito autoral; troque a `semente` a cada vídeo),
+  `{"arquivo": "entrada/musica.mp3"}` pra música sua, ou `false` sem trilha. Ela abaixa sozinha quando alguém fala.
+- `original_db`: o original fica 3 dB abaixo da sua voz (padrão -3).
+
+## 5. Como fica a tela (padrão da skill)
+**Em pé 1080x1920:**
+- Você em cima, grande (uns 40% da tela quando o original roda, 55% quando você fala), rosto inteiro.
+- Original embaixo, sempre cobrindo (nunca barra preta).
+- **Caixa de jornal branca** no meio da divisão: 2 a 3 linhas, letra preta grossa em caixa alta, a
+  última linha com marca-texto amarelo (#FFD400) que passa na hora que ela entra, borda de papel rasgado,
+  sombra leve, ~92% da largura, letra enorme (até 16 letras por linha).
+- **Capa = 1º quadro**: a frase da `capa` em caixa grande nos primeiros 1,6 s (é o que aparece no feed e no perfil).
+- Legenda palavra por palavra (2 a 3 palavras, a palavra falada em amarelo com pulinho), branca com contorno
+  preto, entre x 80 e 920, acima de y 1570 (direita e rodapé são do app).
+- Não legende o original se ele já tem legenda.
+- Logo e @ de outros escondidos.
+- O fim emenda no primeiro quadro (loop).
+
+**Deitado 1920x1080 (vídeo normal do YouTube):**
+- O original ocupa a **tela toda**.
+- Você **pequeno num canto** (moldura branca arredondada com sombra), sempre do lado em que seu olhar aponta
+  pro vídeo ou pra pessoa: na gravação você olha pra esquerda → fica no canto direito; olha pra direita →
+  canto esquerdo. `"olhar": "esquerda"|"direita"` e `"altura_canto": "baixo"|"cima"` no react.json, ou
+  direto `"canto": "baixo-direita"` (cima-esquerda etc.). Olhe um quadro da gravação antes de escolher.
+- Quando você comenta, o original pausa, sua tela cresce um pouco e entram as marcações (riscos, círculo,
+  cartão, carimbo).
+- No lugar da caixa de jornal, uma **tarja fina de telejornal embaixo, de ponta a ponta** (~13% da altura):
+  etiqueta vermelha (`"tarja_rotulo"`, padrão REACT), a frase em preto no papel branco com marca-texto
+  amarelo (no começo a `capa`, depois a pergunta, que é a última linha da `caixa` ou `"tarja_texto"`) e,
+  embaixo, um letreiro escuro passando com o resto da caixa (`"tarja_contexto": false` tira). Nunca logo
+  nem nome de emissora. A caixa grande do meio é só do vídeo em pé: no deitado ela tampava o vídeo.
+- Você fica logo acima da tarja; a legenda fica a 72% da altura, fora do seu canto.
+- `render/thumb.jpg` 1280x720 sai do 1º quadro.
+
+## 6. Efeitos (o que os reacts dos EUA usam, em Python)
+Detalhes e fontes em `referencias/efeitos-eua.md`. Tudo é desenhado quadro a quadro com Pillow + numpy;
+os sons são sintetizados (sem banco de som, sem direito autoral).
+| Efeito | Quando | Som |
+|---|---|---|
+| Pausa (congela + PAUSEI + flash) | toda vez que você entra | scratch |
+| Troca animada do tamanho das telas | todo corte | whoosh |
+| Círculo à mão + seta + rótulo | apontar um detalhe | boom + tique |
+| Risco / sublinhado à mão | riscar o que está errado, sublinhar a frase | tique |
+| Zoom rápido (punch-in) | frase forte do original | whoosh |
+| Cartão de checagem | versículo, dado, fonte | ding |
+| Carimbo | veredito de 1 palavra | subida + boom |
+| Contador 1/3, 2/3 | lista de pontos (segura até o fim) | pop |
+| Legenda palavra por palavra | sempre | - |
+Varie: não use o mesmo efeito em todos os blocos nem a mesma ordem em todo vídeo.
+
+## 7. Título, descrição e entrega
+- Título começa pela **pergunta polêmica**, não pelo nome de quem fala (ex.: "Dar R$ 3 mil de dízimo é roubar Deus?").
+  Até ~60 letras.
+- O nicho que funciona sai das métricas do próprio canal (`aprendizados/`), não de palpite.
+- `python tools/seo.py` ajuda com palavras-chave (ver `referencias/postagem-seo.md`).
+- Entrega: título + até 5 hashtags **num único bloco de código** (no YouTube: 1 ou 2 fixas do nicho + 1 que muda a cada vídeo; descrição com CTA de inscrição e link da playlist). Hashtags específicas do formato (nada de #shorts, #funny, #viral); título = gancho + o termo que as pessoas buscam; tags só do que está no vídeo. Nunca "comenta aí", "sim ou não", nem pedir like.
+- Pergunta "conteúdo alterado ou sintético": **Não** por padrão. **Sim** só quando o vídeo parece real: voz clonada de pessoa real, cena ou avatar realista, ou pessoa real dizendo ou fazendo o que não disse nem fez. Sua gravação de verdade e o trecho original sem alteração são Não. É o critério do YouTube. Diga na entrega qual dos dois marcar.
+- **Sempre o arquivo master** (regra de monetização): suba o vídeo do `render/` como saiu, 1080x1920 em pé ou 1920x1080 deitado, a 60 quadros por segundo. Nunca suba versão comprimida, reduzida ou convertida pra caber em limite de envio de alguma ferramenta. Antes de postar, rode `python tools/confere_envio.py <arquivo>` (confere com ffprobe resolução, quadros e metadados) e só suba com "PODE POSTAR". Se a ferramenta de envio não aceitar o master, pare e diga: quem escolhe o arquivo é a pessoa.
+- No YouTube, visibilidade **Pública** (nunca "Não listado": não entra no feed e não viraliza).
+- **Depois de postar**: entregue o primeiro comentário pronto (a pergunta polêmica do vídeo, no idioma do canal, diferente a cada vídeo) num bloco só, e o checklist pro dono fazer: comentar com a conta do canal, fixar o comentário, curtir o comentário, curtir o vídeo, pôr o vídeo na playlist do tema (a skill diz qual, ou entrega nome e descrição de uma nova se o tema não tiver) e responder os primeiros comentários (`referencias/postagem-seo.md`, seção 9).
+- Canal novo ou mudando de nicho: siga a **revisão do canal** no fim de `referencias/canal-youtube.md` e entregue o que falta pronto pra copiar, dizendo onde colar. Arte do canal no mesmo estilo dos vídeos, capa com título e personagens só na faixa central, e-mail só de parcerias, palavras-chave do autocompletar do YouTube, "Desativar anúncios com base em interesses" desmarcado, dublagem automática ligada.
+
+## 8. Volume
+Cada plataforma recebe seu arquivo no volume dela (TikTok -11, YouTube -14, Instagram e Facebook -13,
+Kwai -11 LUFS, pico -1). Está em `tools/plataformas.py`.
+
+## 9. Variação (contra conteúdo repetitivo)
+- No máximo 1 a 2 reacts por dia; não poste 5 a 8 do mesmo molde.
+- Troque a `semente` da trilha, os efeitos usados, a ordem e a frase da caixa a cada vídeo.
+- `medir.py` avisa se título ou caixa repetem um dos últimos 10 (`projetos/_historico.json`).
+- Grave você de vez em quando em outro lugar/luz/roupa.
+
+## 10. Análise do canal (vídeos com 48 h ou mais)
+**Sem acesso ao Studio e sem prints/CSV no pedido, ou se o pedido é um teste: não pare pra perguntar.** Diga numa linha que este vai sem a análise das métricas (e que pode mandar os prints dos vídeos com mais de 48 h quando quiser) e siga.
+Só tire conclusão de vídeo com 48 h ou mais. `python tools/metricas.py --canal --nicho fé`
+(painel dos vídeos com 48 h+), ou por vídeo `python tools/metricas.py --csv retencao.csv --projeto projetos/<nome>`. Leia `referencias/metricas.md` e o que já foi aprendido em `aprendizados/`.
+O que medir: % que continuou assistindo (meta 70%+), visualizações do feed, inscritos ganhos.
+Se a retenção é boa e o feed parou de mostrar, o problema é distribuição (variar formato e ritmo de postagem),
+não qualidade. Guarde o que aprendeu em `aprendizados/` (modelo em `aprendizados/_modelo.md`).
+
+## 11. Segurança
+- Nunca coloque chave de API, ID de voz, e-mail ou senha no repositório. Chaves só no `.env` (que não sobe).
+- Nunca poste, edite ou apague nada nos canais. A skill só gera arquivos.
+- Estúdio do YouTube só pra ler números.
