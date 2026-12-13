@@ -1,5 +1,8 @@
 # Mudanças
 
+## 2026.12.13.8
+- **Conferência do loop corrigida:** o `medir.py` comparava o último quadro com um "primeiro quadro" tirado do filtro de 10 quadros por segundo, que nem sempre é o primeiro do arquivo, e no vídeo deitado ainda espremia a imagem em pé. O loop dava diferença falsa (ex.: 14,8 num vídeo que emenda certinho, quando a diferença real era 0,5). Agora pega o primeiro e o último quadro reais, na proporção do vídeo.
+
 ## 2026.12.13.7
 - Repositório aberto ao público: a skill ficou genérica, sem dados de um canal específico. Os números e aprendizados de cada canal ficam em `aprendizados/` (fora do GitHub), não no repositório.
 

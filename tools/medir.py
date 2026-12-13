@@ -30,6 +30,16 @@ def cinza_pequeno(arq, w=72, h=128):
     return np.frombuffer(b, np.uint8).reshape(-1, h, w).astype(np.float32)
 
 
+def quadro_ponta(arq, w, h, fim=False):
+    """O 1º quadro de verdade (ou o último, com fim=True). O filtro fps não serve pra isso:
+    o 1º quadro dele pode não ser o 1º do arquivo, e aí o loop dava diferença falsa."""
+    ent = (["-sseof", "-0.3"] if fim else []) + ["-i", arq]
+    b = subprocess.run(["ffmpeg", "-loglevel", "error"] + ent + ["-vf", f"scale={w}:{h}", "-pix_fmt", "gray"]
+                       + ([] if fim else ["-frames:v", "1"]) + ["-f", "rawvideo", "-"],
+                       capture_output=True, check=True).stdout
+    return np.frombuffer(b, np.uint8).reshape(-1, h, w)[-1].astype(np.float32)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pasta")
@@ -90,7 +100,8 @@ def main():
     # ---- imagem parada, capa, loop (no arquivo de vídeo)
     saidas = [os.path.join(raiz, s) for s in reg["saidas"]]
     v = saidas[0]
-    g = cinza_pequeno(v)
+    pw, ph = (128, 72) if tela == "horizontal" else (72, 128)   # na proporção do vídeo
+    g = cinza_pequeno(v, pw, ph)
     dif = np.abs(np.diff(g, axis=0)).mean(axis=(1, 2))
     parado, maior_parado = 0, 0
     for x in dif:
@@ -98,7 +109,7 @@ def main():
         maior_parado = max(maior_parado, parado)
     sp = maior_parado / 10
     r(FALHA if sp > 2.5 else OK, "imagem parada", f"maior trecho sem mudar nada: {sp:.1f}s (máximo 2,5 s)")
-    laco = np.abs(g[0] - g[-1]).mean()
+    laco = np.abs(quadro_ponta(v, pw, ph) - quadro_ponta(v, pw, ph, fim=True)).mean()
     r(OK if laco < 12 else AVISO, "loop", f"diferença entre o último e o primeiro quadro: {laco:.1f}"
       + ("" if laco < 12 else " (o fim não emenda no começo)"))
     capa = [c for c in reg["capas"] if "capa" in c]
