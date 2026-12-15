@@ -1,5 +1,12 @@
 # Mudanças
 
+## 2026.12.15.1
+- **Pesquisa antes de montar (todo vídeo):** passo 0 novo na seção 3: 3 a 5 reacts que bombaram no subnicho nos últimos 3 meses, e o vídeo original tem que chamar atenção sozinho.
+- **Outlier só de quem reage sem ser famoso:** react de famoso viraliza pela pessoa, não pelo tema, e não conta como prova. Em `pesquisa-outliers.md`.
+- **Transcrição do vencedor:** ler a transcrição do melhor react pra ver quando quem reage entra e quanto o original corre entre pausas; copiar o ritmo no `react.json`, nunca as falas.
+- **Subnicho validado antes do canal:** seção 0 nova em `canal-youtube.md` (pelo menos 3 reacts de gente não famosa com 1 milhão de views ou mais no último ano).
+- **Meta de 30 vídeos e seguir a onda:** não julgar nem trocar de nicho antes de uns 30 reacts; quando um pega, os próximos 3 a 5 no mesmo assunto. Na seção 10 e em `canal-youtube.md`.
+
 ## 2026.12.13.8
 - **Conferência do loop corrigida:** o `medir.py` comparava o último quadro com um "primeiro quadro" tirado do filtro de 10 quadros por segundo, que nem sempre é o primeiro do arquivo, e no vídeo deitado ainda espremia a imagem em pé. O loop dava diferença falsa (ex.: 14,8 num vídeo que emenda certinho, quando a diferença real era 0,5). Agora pega o primeiro e o último quadro reais, na proporção do vídeo.
 

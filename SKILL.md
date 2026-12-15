@@ -34,6 +34,7 @@ Toda montagem segue:
 3. Se não mandar a gravação, monte o roteiro e entregue o texto pra ele gravar; não invente a voz dele.
 
 ## 3. Passo a passo
+0. **Pesquisa antes de montar (todo vídeo):** veja `referencias/pesquisa-outliers.md`. Ache 3 a 5 reacts que bombaram no subnicho do canal nos últimos 3 meses, **só de quem reage sem ser famoso** (react de famoso viraliza pela pessoa, não pelo tema), e confira que o vídeo original escolhido também chama atenção sozinho. Leia a transcrição do melhor (vidIQ ou "Mostrar transcrição" no YouTube) pra ver em que segundo quem reage entra e quanto tempo o original corre sem pausa. Copie esse **ritmo**, nunca as falas.
 1. Copie `exemplo/` pra `projetos/<nome>/` e ponha os vídeos em `projetos/<nome>/entrada/` (`original.mp4` e `eu.mp4`).
 2. `python tools/trechos.py projetos/<nome>`: mostra onde ele fala e onde fica calado (sugere o `reacao`)
    e as frases do original.
@@ -148,7 +149,7 @@ Varie: não use o mesmo efeito em todos os blocos nem a mesma ordem em todo víd
 - **Sempre o arquivo master** (regra de monetização): suba o vídeo do `render/` como saiu, 1080x1920 em pé ou 1920x1080 deitado, a 60 quadros por segundo. Nunca suba versão comprimida, reduzida ou convertida pra caber em limite de envio de alguma ferramenta. Antes de postar, rode `python tools/confere_envio.py <arquivo>` (confere com ffprobe resolução, quadros e metadados) e só suba com "PODE POSTAR". Se a ferramenta de envio não aceitar o master, pare e diga: quem escolhe o arquivo é a pessoa.
 - No YouTube, visibilidade **Pública** (nunca "Não listado": não entra no feed e não viraliza).
 - **Depois de postar**: entregue o primeiro comentário pronto (a pergunta polêmica do vídeo, no idioma do canal, diferente a cada vídeo) num bloco só, e o checklist pro dono fazer: comentar com a conta do canal, fixar o comentário, curtir o comentário, curtir o vídeo, pôr o vídeo na playlist do tema (a skill diz qual, ou entrega nome e descrição de uma nova se o tema não tiver) e responder os primeiros comentários (`referencias/postagem-seo.md`, seção 9).
-- Canal novo ou mudando de nicho: siga a **revisão do canal** no fim de `referencias/canal-youtube.md` e entregue o que falta pronto pra copiar, dizendo onde colar. Arte do canal no mesmo estilo dos vídeos, capa com título e personagens só na faixa central, e-mail só de parcerias, palavras-chave do autocompletar do YouTube, "Desativar anúncios com base em interesses" desmarcado, dublagem automática ligada.
+- Canal novo ou mudando de nicho: primeiro escolha e valide o **subnicho** (seção 0 de `referencias/canal-youtube.md`); depois siga a **revisão do canal** no fim de `referencias/canal-youtube.md` e entregue o que falta pronto pra copiar, dizendo onde colar. Arte do canal no mesmo estilo dos vídeos, capa com título e personagens só na faixa central, e-mail só de parcerias, palavras-chave do autocompletar do YouTube, "Desativar anúncios com base em interesses" desmarcado, dublagem automática ligada.
 
 ## 8. Volume
 Cada plataforma recebe seu arquivo no volume dela (TikTok -11, YouTube -14, Instagram e Facebook -13,
@@ -165,6 +166,7 @@ Kwai -11 LUFS, pico -1). Está em `tools/plataformas.py`.
 Só tire conclusão de vídeo com 48 h ou mais. `python tools/metricas.py --canal --nicho fé`
 (painel dos vídeos com 48 h+), ou por vídeo `python tools/metricas.py --csv retencao.csv --projeto projetos/<nome>`. Leia `referencias/metricas.md` e o que já foi aprendido em `aprendizados/`.
 O que medir: % que continuou assistindo (meta 70%+), visualizações do feed, inscritos ganhos.
+**Quando um react pega, siga a onda:** os próximos 3 a 5 no mesmo assunto (outro vídeo original, outra opinião), enquanto ele ainda sobe; um vídeo que pega puxa os anteriores do canal junto. **Não julgue o canal antes de uns 30 reacts no subnicho** (ou uns 3 meses): até lá, olhe a retenção de cada vídeo, não o total de views, e não troque de nicho.
 Se a retenção é boa e o feed parou de mostrar, o problema é distribuição (variar formato e ritmo de postagem),
 não qualidade. Guarde o que aprendeu em `aprendizados/` (modelo em `aprendizados/_modelo.md`).
 
