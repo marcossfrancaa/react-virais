@@ -1,5 +1,11 @@
 # Mudanças
 
+## 2026.12.15.6
+Correção achada num react real: os cartões (nota de contexto, dado, veredito) desciam até y 1555, embaixo da descrição do TikTok.
+- **Zona segura igual às outras skills:** em pé, texto só entre x 120 e 900 e y 240 e 1420 (antes ia até 1570). O medir.py confere com a zona nova.
+- **Caixa encolhe pro cartão:** enquanto um cartão está na tela, a caixa de jornal encolhe 35% pra cima (o topo fica parado) e volta depois, então o cartão cabe inteiro sem ficar miúdo.
+- Legenda, cartões, nota e pergunta com 760 de largura, no meio da zona segura; a legenda nunca desce abaixo de 1420.
+
 ## 2026.12.15.5
 O objetivo nº 1 do react passa a ser o público se dividir e discutir nos comentários (`referencias/comentarios.md`).
 - **Virais do próprio perfil (passo 00):** antes de montar, lê os vídeos do perfil no TikTok e no YouTube, separa os virais (3x a mediana) dos fracos e repete a receita dos virais. `escolha.modelo` diz qual está sendo repetido.

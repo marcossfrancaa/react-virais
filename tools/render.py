@@ -52,9 +52,9 @@ class Layout:
             self.d0, self.d1 = 760, 1060                       # divisão (y): você em cima ~40% / ~55%
             self.max_eu = (self.W, self.d1)
             self.max_pr = (self.W, self.H - self.d0)
-            self.leg_y = 1420
-            self.leg_larg = 820
-            self.leg_x = 490                                   # um pouco à esquerda (botões do app à direita)
+            self.leg_y = 1330
+            self.leg_larg = 760
+            self.leg_x = 510                                   # meio da zona segura (botões do app à direita)
             self.caixa_larg = int(self.W * 0.92)
         else:
             # deitado: original na tela toda; você pequeno num canto, do lado pra onde seu olhar aponta
@@ -378,7 +378,8 @@ def main():
     replay_img = fx.pilula("REPLAY 0.5x", 36, fundo=fx.PRETO)
     cartoes, carimbos, pontos, notas, selos_img = {}, {}, {}, {}, {}
     selos_ate = []                     # placar: selos já mostrados até cada bloco
-    LARG_PECA = 840 if tela == "vertical" else 900
+    LARG_PECA = 760 if tela == "vertical" else 900
+    ENC_CAIXA = 0.35                       # quanto a caixa encolhe quando entra um cartão
     for k, b in enumerate(blocos):
         it = b["item"]
         if b["tipo"] == "eu" and k > 0 and blocos[k - 1]["tipo"] == "clipe" and not it.get("por_cima"):
@@ -393,7 +394,7 @@ def main():
             selos_ate.append((k, it["selo"].upper()))
         if it.get("cartao"):
             c = it["cartao"]
-            cartoes[k] = fx.cartao(c["titulo"], c["texto"], c.get("fonte", ""), 880 if tela == "vertical" else 900)
+            cartoes[k] = fx.cartao(c["titulo"], c["texto"], c.get("fonte", ""), 760 if tela == "vertical" else 900)
         if it.get("carimbo"):
             carimbos[k] = fx.carimbo(it["carimbo"], 120)
         if it.get("ponto"):
@@ -436,6 +437,25 @@ def main():
         t_rep = min(rep_ / 0.5, max(b["dur"] - 0.6, 0)) if rep_ > 0 else 0.0
         foco_em = it.get("foco_em", t_rep + 0.35) if it.get("foco") else None
         return rep_, t_rep, foco_em
+
+    def cartao_na_tela(k, b, tl, t_rep):
+        """0..1: quanto um cartão (dado, nota, pergunta, veredito) está na tela agora. A caixa encolhe pra ele caber."""
+        it = b["item"]
+        ws = []
+        if k in cartoes:
+            ws.append((it["cartao"].get("em", 0.6), it["cartao"].get("ate", b["dur"] - 0.2)))
+        if k in notas:
+            ws.append((it["nota"].get("em", t_rep + 0.5), it["nota"].get("ate", b["dur"] - 0.2)))
+        pg = pergunta_de(it)
+        if pg:
+            tq = pg.get("em") if pg.get("em") is not None else max(b["dur"] - 3.0, 0.3)
+            ws.append((tq, pg.get("ate", b["dur"] + 1)))
+        elif it.get("veredito"):
+            ws.append((it["veredito"].get("em", max(b["dur"] - 2.6, 0.3)), b["dur"] + 1))
+        r = 0.0
+        for a, z in ws:
+            r = max(r, fx.suave(max(0.0, min((tl - a + 0.3) / 0.3, (z + 0.2 - tl) / 0.3, 1.0))))
+        return r
 
     # ---------------- sons (t, nome) e eventos (pro medir.py)
     sfx, eventos = [(T0 + T_CAPA, "pop")], [(T0, "capa"), (T0 + T_CAPA, "caixa")]
@@ -761,6 +781,12 @@ def main():
             if tr_ - T_CAPA < 0.6:
                 peca = faz_caixa(min(max((tr_ - T_CAPA - 0.15) / 0.4, 0), 1))
         ccx, ccy = L.centro_caixa(m, peca.height)
+        if tela == "vertical" and tr_ >= T_CAPA:
+            # cartão na tela: a caixa encolhe pra cima (o topo fica parado) e abre espaço pro cartão
+            # caber inteiro acima da descrição do app, sem precisar ficar miúdo
+            enc_c = 1 - ENC_CAIXA * cartao_na_tela(k, b, tl, t_rep)
+            ccy -= peca.height * esc * (1 - enc_c) / 2
+            esc *= enc_c
         caixa_box = fx.cola(quadro, peca, ccx, ccy, esc)
         if caixa_box:
             textos.append(("caixa", t, caixa_box))
@@ -832,7 +858,7 @@ def main():
                     alt_disp = fundo_livre - livre_y0 - 20
                     esc = min(1.0, alt_disp / c.height) * fx.pop(tl - tc)
                     sai = 1 - fx.suave((tl - (ate - 0.25)) / 0.25) if tl > ate - 0.25 else 1
-                    bx = fx.cola(quadro, c, (px0 + min(px1, L.seguro[2])) // 2,
+                    bx = fx.cola(quadro, c, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2,
                                  livre_y0 + 10 + c.height * min(1.0, alt_disp / c.height) / 2, esc, sai)
                     if bx:
                         textos.append(("cartao", t, bx))
@@ -844,7 +870,7 @@ def main():
                     alt = max(livre_y1 - livre_y0, 120)
                     esc = min(1.0, alt / c.height) * (1 + 0.6 * (1 - fx.sai_rapido((tl - tc) / 0.18)))
                     dx, dy = fx.tremida(tl - tc, 16)
-                    bx = fx.cola(quadro, c, (px0 + min(px1, L.seguro[2])) // 2 + dx, (livre_y0 + livre_y1) // 2 + dy, esc)
+                    bx = fx.cola(quadro, c, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2 + dx, (livre_y0 + livre_y1) // 2 + dy, esc)
                     if bx and tl - tc > 0.2:
                         textos.append(("carimbo", t, bx))
             if k in notas:
@@ -941,6 +967,7 @@ def main():
                     if img.width > larg:                 # palavra comprida: encolhe pra não sair da zona segura
                         img = img.resize((larg, max(int(img.height * larg / img.width), 1)), Image.LANCZOS)
                     hh, ww = img.height, img.width
+                    ly = min(ly, L.seguro[3] - hh / 2 - 4)     # nunca desce pra descrição do app
                     caixa_leg = (lx - ww / 2, ly - hh / 2, lx + ww / 2, ly + hh / 2)
 
                     def bate(c1, c2):

@@ -14,7 +14,7 @@ SR = 48000
 FORMATOS = {
     # em pé (TikTok, Shorts, Reels): direita = botões; embaixo = nome, legenda do post, carrinho; topo = abas
     "vertical": {"W": 1080, "H": 1920,
-                 "seguro": (60, 160, 920, 1570)},     # x0, y0, x1, y1 onde texto pode ficar
+                 "seguro": (120, 240, 900, 1420)},    # x0, y0, x1, y1 onde texto pode ficar (igual às outras skills: TikTok + Shorts)
     # deitado (vídeo normal do YouTube): só uma margem de 5% em volta
     "horizontal": {"W": 1920, "H": 1080,
                    "seguro": (96, 54, 1824, 1026)},

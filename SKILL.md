@@ -180,7 +180,7 @@ Vídeo morno, que todo mundo concorda, não entra. Vídeo que parece velho tamb�
   sombra leve, ~92% da largura, letra enorme (até 16 letras por linha).
 - **Capa = 1º quadro**: a frase da `capa` em caixa grande nos primeiros 1,6 s (é o que aparece no feed e no perfil).
 - Legenda palavra por palavra (2 a 3 palavras, a palavra falada em amarelo com pulinho), branca com contorno
-  preto, entre x 80 e 920, acima de y 1570 (direita e rodapé são do app).
+  preto, entre x 120 e 900, entre y 240 e 1420 (topo, direita e rodapé são do app; a mesma zona das outras skills). Quando entra um cartão (dado, nota, pergunta, veredito), a caixa encolhe pra cima e o cartão cabe inteiro acima de 1420.
 - Não legende o original se ele já tem legenda.
 - Logo e @ de outros escondidos.
 - O fim emenda no primeiro quadro (loop).
