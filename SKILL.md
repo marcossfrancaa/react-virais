@@ -95,8 +95,20 @@ Toda montagem segue:
   `risca` (lista de traços `[[x0, y0], [x1, y1]]` no original, 0 a 1: risca ou sublinha à mão, um depois do outro);
   `cartao` (checagem: título, texto até ~70 letras, fonte); `carimbo` (1 palavra, entra com tremida e
   estrondo); `ponto` ("1/3", "2/3"...); `punch` (zoom rápido em você).
-- `esconder`: logo, @ ou marca d'água do original (frações do vídeo original). Fica borrado.
-- `principal_tem_legenda: true` quando o original já tem legenda gravada: aí só as suas falas ganham legenda.
+- `esconder`: logo, @ ou marca d'água do original (frações do vídeo original). Fica borrado. **Com `abertura`, sempre
+  confira:** na abertura aparece o vídeo inteiro (sem o corte do painel), então logo ou @ no canto aparece ali. O render
+  avisa quando tem abertura sem `esconder`.
+- `principal_tem_legenda: true` quando o original já tem legenda gravada: aí só as suas falas ganham legenda, com um
+  fundo escuro atrás pra não misturar com a legenda dele.
+- `legenda_original`: a faixa da legenda gravada do original (frações, igual `esconder`). Ela fica borrada só enquanto
+  você fala, pra não brigar com a sua legenda; nos trechos do original continua normal. **Original deitado (podcast,
+  entrevista) com legenda gravada:** o corte em pé corta as laterais da legenda dele ("No fundo a gente sa..."). Nesse
+  caso esconda a faixa (`esconder`) e use `principal_tem_legenda: false`, aí a skill legenda tudo; ou marque
+  `legenda_original`. O render avisa.
+- `abertura_zoom`: quando o original tem outro formato (deitado num vídeo em pé), a abertura aproxima pra não virar uma
+  faixa pequena no meio da tela. Padrão 1.6 (corta as laterais em volta de `enquadra.principal`); 1 mostra o quadro inteiro.
+- Legenda e cartões: quando um cartão (`nota`, `cartao`, `veredito`) ocupa o lugar da legenda, ela sobe ou desce pra
+  caber. Se não couber, some, e o render avisa quando passa de 3 s seguidos (encurte o cartão com `ate`).
 - `trilha`: trilha original gerada pela própria skill (sem direito autoral; troque a `semente` a cada vídeo),
   `{"arquivo": "entrada/musica.mp3"}` pra música sua, ou `false` sem trilha. Ela abaixa sozinha quando alguém fala.
 - `original_db`: o original fica 3 dB abaixo da sua voz (padrão -3).

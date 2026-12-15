@@ -88,6 +88,9 @@ def main():
     if len([b for b in reg["blocos"] if b["tipo"] == "eu"]) < 2:
         r(FALHA, "comentários", "só 1 comentário seu. Entre pelo menos 2 vezes no meio do vídeo")
 
+    for av in reg.get("avisos", []):
+        r(AVISO, "montagem", av)
+
     # ---- formato abertura crua + checagem
     ab = sum(b["dur"] for b in reg["blocos"] if b["tipo"] == "abertura")
     if ab:

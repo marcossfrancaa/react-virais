@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import efeitos as fx  # noqa: E402
@@ -226,6 +226,23 @@ def recorta(arr, w, h, ancora_y=0.5):
 
 
 # ------------------------------------------------------------------ principal
+def aviso_tapada(ts):
+    """Avisa quando sua legenda some atrás de um cartão por mais de 3 s seguidos (sem espaço pra desviar)."""
+    if not ts:
+        return []
+    runs, ini, ant = [], ts[0], ts[0]
+    for t in ts[1:] + [None]:
+        if t is None or t - ant > 2.5 / FPS:
+            if ant - ini > 3:
+                runs.append((ini, ant))
+            if t is not None:
+                ini = t
+        if t is not None:
+            ant = t
+    return [f"sua legenda some {b - a:.1f}s ({a:.1f}s a {b:.1f}s) atrás de um cartão: encurte o cartão (\"ate\") "
+            "ou divida a fala, pra quem assiste sem som não perder o comentário" for a, b in runs]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pasta")
@@ -255,16 +272,34 @@ def main():
     # abertura em tela cheia: se o formato do original bate com a tela, cobre; se não, centraliza com fundo borrado
     asp_o, asp_t = w0 / h0, L.W / L.H
     ab_cobre = max(asp_o, asp_t) / min(asp_o, asp_t) < 1.35
+    acx, acy = 0.5, 0.5
     if ab_cobre:
         FW, FH = L.W, L.H
     else:
-        s_ = min(L.W / w0, L.H / h0)
-        FW, FH = int(w0 * s_) // 2 * 2, int(h0 * s_) // 2 * 2
+        # formato diferente (ex.: podcast deitado num vídeo em pé): aproxima pra não ficar uma faixa pequena
+        # no meio da tela; corta as laterais em volta do "enquadra.principal". "abertura_zoom": 1 = vídeo inteiro.
+        s_ = min(L.W / w0, L.H / h0) * max(float(cfg.get("abertura_zoom", 1.6)), 1.0)
+        FW, FH = min(int(w0 * s_), L.W) // 2 * 2, min(int(h0 * s_), L.H) // 2 * 2
+        acx, acy = pcx, 0.5
     caixas_ab = []
     for c in cfg.get("esconder", []):
-        x0, y0 = mapa_ponto(c["x"], c["y"], w0, h0, FW, FH, 0.5, 0.5)
-        x1, y1 = mapa_ponto(c["x"] + c["w"], c["y"] + c["h"], w0, h0, FW, FH, 0.5, 0.5)
+        x0, y0 = mapa_ponto(c["x"], c["y"], w0, h0, FW, FH, acx, acy)
+        x1, y1 = mapa_ponto(c["x"] + c["w"], c["y"] + c["h"], w0, h0, FW, FH, acx, acy)
         caixas_ab.append((x0, y0, x1, y1))
+    # legenda gravada do original: borrada só enquanto você fala (senão brigam as duas legendas)
+    caixas_leg = []
+    for c in cfg.get("legenda_original", []):
+        x0, y0 = mapa_ponto(c["x"], c["y"], w0, h0, Wp, Hp, pcx, pcy)
+        x1, y1 = mapa_ponto(c["x"] + c["w"], c["y"] + c["h"], w0, h0, Wp, Hp, pcx, pcy)
+        caixas_leg.append((x0, y0, x1, y1))
+    avisos = []
+    if cfg.get("abertura") and not cfg.get("esconder"):
+        avisos.append("abertura sem \"esconder\": na abertura aparece o vídeo inteiro; confira se tem logo ou @ e esconda")
+    if cfg.get("principal_tem_legenda") and not caixas_leg and Wp / Hp * 1.3 < w0 / h0:
+        avisos.append("original deitado com legenda gravada: o corte em pé corta as laterais da legenda dele. Esconda a faixa "
+                      "da legenda (\"esconder\") e use \"principal_tem_legenda\": false, ou marque \"legenda_original\"")
+    for av in avisos:
+        print("AVISO:", av)
 
     def tela_cheia(fr):
         fr = esconde(fr, caixas_ab)
@@ -493,7 +528,7 @@ def main():
             n_q = int(round((b["t0"] + b["dur"]) * FPS)) - int(round(b["t0"] * FPS))
             if b["tipo"] == "abertura":
                 n_ult = -1
-                for j, q in enumerate(quadros(principal, b["de"], b["dur"] + 0.2, FW, FH, 0.5, 0.5)):
+                for j, q in enumerate(quadros(principal, b["de"], b["dur"] + 0.2, FW, FH, acx, acy)):
                     if j >= n_q:
                         break
                     yield k, j, q, None
@@ -575,6 +610,7 @@ def main():
     passo_ab = max(n_ab // max(n_reb, 1), 1)
     i_ab = 0
     icone = fx.icone_rebobina(90)
+    leg_tapada = []                        # instantes em que sua legenda sumiu atrás de um cartão
     for qi, (k, j, qp, qe) in enumerate(gera_blocos()):
         if qi >= N:
             break
@@ -617,7 +653,7 @@ def main():
         quadro = Image.new("RGB", (L.W, L.H), (0, 0, 0))
 
         # --- original
-        arr = esconde(qp, caixas_esc)
+        arr = esconde(qp, caixas_esc + (caixas_leg if b["tipo"] == "eu" else []))
         congelou = b["tipo"] == "eu" and not it.get("por_cima") and tl >= t_rep
         tc_ = tl - t_rep
         if b["tipo"] == "eu" and not it.get("por_cima"):
@@ -696,6 +732,7 @@ def main():
 
         # --- efeitos do bloco em que você fala
         mostra_leg = True
+        cards_bx = []                      # cartões na tela: a legenda desvia deles em vez de sumir
         if b["tipo"] == "eu":
             nota_vis = k in notas and tl >= it["nota"].get("em", t_rep + 0.5)
             if k in pausas_img and k not in cartoes and not nota_vis:
@@ -750,7 +787,7 @@ def main():
                                  livre_y0 + 10 + c.height * min(1.0, alt_disp / c.height) / 2, esc, sai)
                     if bx:
                         textos.append(("cartao", t, bx))
-                    mostra_leg = False
+                        cards_bx.append(bx)
             if k in carimbos:
                 tc = it.get("carimbo_em", max(b["dur"] - 1.6, 0.3))
                 if tl >= tc:
@@ -774,7 +811,7 @@ def main():
                                  fundo_livre - 50 - c.height * e_ / 2 + sobe, e_, sai)
                     if bx:
                         textos.append(("nota", t, bx))
-                    mostra_leg = False
+                        cards_bx.append(bx)
             if it.get("veredito"):
                 vd = it["veredito"]
                 tv = vd.get("em", max(b["dur"] - 2.6, 0.3))
@@ -788,7 +825,7 @@ def main():
                                  livre_y0 + 10 + md.height * e_ / 2, e_ * fx.pop(tl - tv))
                     if bx:
                         textos.append(("veredito", t, bx))
-                    mostra_leg = False
+                        cards_bx.append(bx)
             if k in selos_img:
                 ts_ = it.get("selo_em", max(b["dur"] - 1.2, 0.4))
                 if tl >= ts_:
@@ -838,9 +875,33 @@ def main():
                     img = fx.legenda(g, atual, larg, 86 if tela == "vertical" else 74, t - ts[atual][0])
                     if img.width > larg:                 # palavra comprida: encolhe pra não sair da zona segura
                         img = img.resize((larg, max(int(img.height * larg / img.width), 1)), Image.LANCZOS)
-                    bx = fx.cola(quadro, img, lx, ly)
-                    if bx:
-                        textos.append(("legenda", t, bx))
+                    hh, ww = img.height, img.width
+                    caixa_leg = (lx - ww / 2, ly - hh / 2, lx + ww / 2, ly + hh / 2)
+
+                    def bate(c1, c2):
+                        return not (c1[2] < c2[0] or c2[2] < c1[0] or c1[3] < c2[1] or c2[3] < c1[1])
+                    teto = max(L.seguro[1], cb_y1 + 10)
+                    for cb in cards_bx:
+                        if bate(caixa_leg, cb):
+                            if cb[1] - 16 - hh >= teto:              # cabe acima do cartão
+                                ly = cb[1] - 16 - hh / 2
+                            elif cb[3] + 16 + hh <= L.seguro[3]:      # ou abaixo
+                                ly = cb[3] + 16 + hh / 2
+                            else:
+                                ly = None
+                                leg_tapada.append(t)
+                                break
+                            caixa_leg = (lx - ww / 2, ly - hh / 2, lx + ww / 2, ly + hh / 2)
+                    if ly is not None:
+                        if b["tipo"] == "eu" and cfg.get("principal_tem_legenda"):
+                            # fundo escuro atrás da sua legenda: não mistura com a legenda gravada do original
+                            fundo_l = Image.new("RGBA", (ww + 36, hh + 16), (0, 0, 0, 0))
+                            ImageDraw.Draw(fundo_l).rounded_rectangle([0, 0, ww + 35, hh + 15], radius=22,
+                                                                      fill=(0, 0, 0, 175))
+                            fx.cola(quadro, fundo_l, lx, int(ly))
+                        bx = fx.cola(quadro, img, lx, int(ly))
+                        if bx:
+                            textos.append(("legenda", t, bx))
 
         # --- loop: o fim emenda no 1º quadro
         if primeiro is None:
@@ -871,7 +932,7 @@ def main():
     reg = {"tela": tela, "duracao": DUR_TOTAL,
            "blocos": [{"tipo": b["tipo"], "t0": b["t0"], "dur": b["dur"], "por_cima": bool(b["item"].get("por_cima")),
                        "funcao": b["item"].get("funcao", "")} for b in blocos],
-           "inicio_react": T0, "funcoes": funcoes, "checagens": checagens,
+           "inicio_react": T0, "avisos": avisos + aviso_tapada(leg_tapada), "funcoes": funcoes, "checagens": checagens,
            "eventos": sorted(eventos), "seguro": L.seguro, "W": L.W, "H": L.H,
            "textos": [(k, round(t, 2), list(map(int, bx))) for k, t, bx in textos[::3]],
            "capa": cfg.get("capa", ""), "caixa": linhas_caixa, "plataformas": plataformas.lista(cfg),

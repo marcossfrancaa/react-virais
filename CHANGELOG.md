@@ -1,5 +1,13 @@
 # Mudanças
 
+## 2026.12.15.4
+Correções achadas num react real gravado com a 2026.12.15.3 (original de podcast deitado, com legenda gravada):
+- **Abertura com original deitado:** aparecia como uma faixa pequena no meio da tela escura. Agora aproxima (`abertura_zoom`, padrão 1.6) e corta as laterais em volta do rosto.
+- **Logo na abertura:** a abertura mostra o vídeo inteiro, então o logo do canto aparecia mesmo com o painel escondendo. O render e o medir.py avisam quando tem abertura sem `esconder`.
+- **Legenda em cima de legenda:** com `principal_tem_legenda`, a sua legenda ganha fundo escuro, e a nova chave `legenda_original` borra a legenda gravada do original só enquanto você fala.
+- **Legenda sumindo atrás de cartão:** antes ela sumia durante toda a nota ou checagem. Agora desvia pra cima ou pra baixo do cartão; se não couber, o render avisa quando passa de 3 s.
+- **Legenda do original cortada nas laterais:** aviso quando o original é deitado com legenda gravada, com a saída (esconder a faixa e legendar tudo, ou `legenda_original`).
+
 ## 2026.12.15.3
 - **Formato abertura crua + checagem:** o vídeo abre com o auge da polêmica em tela cheia, sem você e sem texto (`abertura`, até 3 s). Congela, a fita rebobina com som e aí entra a sua faixa com a caixa. A capa passa a ser o 1º quadro depois da rebobinada.
 - **Pausas melhores:** rótulo da pausa que muda (PERAÍ, VOLTA ISSO...), `replay` em câmera lenta antes de congelar, `foco` com aproximação dramática, tremida, holofote e som de impacto (riscos e círculo acompanham o zoom), e `por_cima` (o original segue mudo e devagar enquanto você fala).
