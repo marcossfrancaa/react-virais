@@ -1,5 +1,8 @@
 # Mudanças
 
+## 2026.12.15.2
+- **Título e capa modelados dos virais:** antes de escrever o título, pegar os títulos e as capas dos virais da pesquisa, anotar a emoção e o molde que fazem clicar e escrever o nosso com o mesmo sentido e gatilho, com palavras nossas. Nunca cópia: nem o título com uma palavra trocada, nem 4 palavras seguidas iguais, nem a mesma capa. IA pode gerar versões a partir do molde, nunca "reescreva este título". Em `referencias/postagem-seo.md` (seção 2) e na seção 7: a nossa pergunta polêmica com o mesmo gatilho da pergunta que bombou.
+
 ## 2026.12.15.1
 - **Pesquisa antes de montar (todo vídeo):** passo 0 novo na seção 3: 3 a 5 reacts que bombaram no subnicho nos últimos 3 meses, e o vídeo original tem que chamar atenção sozinho.
 - **Outlier só de quem reage sem ser famoso:** react de famoso viraliza pela pessoa, não pelo tema, e não conta como prova. Em `pesquisa-outliers.md`.

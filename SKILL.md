@@ -141,6 +141,7 @@ Varie: não use o mesmo efeito em todos os blocos nem a mesma ordem em todo víd
 
 ## 7. Título, descrição e entrega
 - Título começa pela **pergunta polêmica**, não pelo nome de quem fala (ex.: "Dar R$ 3 mil de dízimo é roubar Deus?").
+- **Título e capa modelados dos virais:** pegue os títulos e as capas dos reacts que bombaram no subnicho, veja a emoção e o molde que fazem clicar e escreva o nosso com o mesmo sentido e gatilho, com palavras nossas; nunca cópia (`referencias/postagem-seo.md`, seção 2).
   Até ~60 letras.
 - O nicho que funciona sai das métricas do próprio canal (`aprendizados/`), não de palpite.
 - `python tools/seo.py` ajuda com palavras-chave (ver `referencias/postagem-seo.md`).

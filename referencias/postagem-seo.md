@@ -16,6 +16,13 @@ Faça isto **a cada vídeo**, antes de entregar. Nada de título, tag ou hashtag
 - YouTube: título com SEO. TikTok/Instagram: a primeira linha da legenda faz o papel do título (eles também são busca).
 - Gancho curto **+ o termo que as pessoas buscam pra esse formato**, no mesmo título. Ex.: "3 Guys. 1 Locked Door. 🚪 Funny Animated Story", "Ore isso antes de dormir 🙏 Oração da noite". Só o gancho não é achado na busca; só o termo não dá vontade de clicar.
 
+### Título e capa modelados dos virais (todo vídeo)
+Antes de escrever o título, pegue os títulos e as capas dos 3 a 5 virais da pesquisa (os reacts que bombaram no subnicho, de quem reage sem ser famoso (`pesquisa-outliers.md`)). De cada um, anote o que faz clicar: a **emoção** (medo, curiosidade, choque, alívio, polêmica), o **molde** (ex.: "A prova de que X... e por isso é assustador", "Ninguém te conta isso sobre X"), a palavra buscada e o que a capa mostra. Depois escreva a nossa pergunta polêmica com **o mesmo sentido e o mesmo gatilho**, sobre o nosso vídeo, com palavras nossas.
+- **Nunca cópia:** nem o título do viral com uma palavra trocada, nem 4 palavras seguidas iguais às dele (fora a palavra buscada do nicho), nem a mesma capa (mesma composição, cores e texto). Título e capa copiados vão pior: o público e a plataforma reconhecem como cópia e o vídeo vira conteúdo repetido.
+- Pode pedir a uma IA 5 versões a partir do molde e da emoção, nunca "reescreva este título". A escolha final passa pelas regras de título desta seção.
+- Promete só o que o nosso vídeo entrega: o molde do viral não autoriza prometer o que o nosso não mostra.
+- Anote no `historico` de qual viral veio o molde (o link e o molde em palavras, não o título dele).
+
 ## 3. Descrição (YouTube)
 - **1ª linha** (é o que aparece antes do "mais"): palavra-chave principal + gancho, numa frase natural.
 - 2 a 4 frases contando o vídeo com as variações da pesquisa, sem encher de palavra-chave.
