@@ -1,5 +1,14 @@
 # Mudanças
 
+## 2026.12.15.3
+- **Formato abertura crua + checagem:** o vídeo abre com o auge da polêmica em tela cheia, sem você e sem texto (`abertura`, até 3 s). Congela, a fita rebobina com som e aí entra a sua faixa com a caixa. A capa passa a ser o 1º quadro depois da rebobinada.
+- **Pausas melhores:** rótulo da pausa que muda (PERAÍ, VOLTA ISSO...), `replay` em câmera lenta antes de congelar, `foco` com aproximação dramática, tremida, holofote e som de impacto (riscos e círculo acompanham o zoom), e `por_cima` (o original segue mudo e devagar enquanto você fala).
+- **Checagem na tela:** `nota` de contexto com fonte, `selo` em cada fala (FATO, MEIA-VERDADE, OPINIÃO, EXAGERO, FALSO) e `veredito` com régua e placar no fim. Sons novos: rebobina, nota, impacto.
+- **Falas inteligentes:** dossiê com fonte e data antes de escrever as falas (`referencias/falas-inteligentes.md`, `exemplo/dossie.md`), `funcao` em cada fala e `tools/roteiro.py`, que imprime o roteiro pra gravar.
+- **medir.py:** confere a abertura (aviso acima de 3 s, falha acima de 5 s, conta como original), avisa com menos de 3 funções diferentes nas falas e reprova nota ou cartão sem fonte.
+- **Monetização:** regra do YouTube de out. 2026 (reupload sem mudança alcança menos) e do Kwai (original é gravado por quem posta, aparecendo) na seção 1.
+- **Correção:** legenda com palavra comprida passava da zona segura; agora encolhe pra caber.
+
 ## 2026.12.15.2
 - **Título e capa modelados dos virais:** antes de escrever o título, pegar os títulos e as capas dos virais da pesquisa, anotar a emoção e o molde que fazem clicar e escrever o nosso com o mesmo sentido e gatilho, com palavras nossas. Nunca cópia: nem o título com uma palavra trocada, nem 4 palavras seguidas iguais, nem a mesma capa. IA pode gerar versões a partir do molde, nunca "reescreva este título". Em `referencias/postagem-seo.md` (seção 2) e na seção 7: a nossa pergunta polêmica com o mesmo gatilho da pergunta que bombou.
 

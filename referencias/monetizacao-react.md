@@ -25,6 +25,17 @@ Lido nas páginas oficiais do YouTube em 13/12/2026. Confira de novo se a regra 
 - O YouTube passou a mostrar menos reupload que não acrescenta nada próprio.
 - Fonte: https://9to5google.com/2026/10/02/
 
+## Kwai
+- Conteúdo original no Kwai é o vídeo gravado e produzido por quem posta, com a pessoa aparecendo. Material baixado da
+  internet não conta como original, mesmo editado.
+- Pro Kwai: você na tela quase o tempo todo (falas com `por_cima`), trechos curtos do original e falas com função.
+- Confira as regras do programa de criadores do Kwai antes de contar com monetização de react com vídeo de terceiros.
+
+## Formato abertura crua + checagem (15/12/2026)
+- A abertura crua conta como tempo de original no `medir.py` (até 3 s recomendado, 5 s no máximo).
+- Nota de contexto, selo e veredito são comentário de verdade: acrescentam informação com fonte, o que o YouTube trata
+  como transformação.
+
 ## IA e direitos
 - Pergunta "conteúdo alterado ou sintético": **Não** por padrão. **Sim** só quando o vídeo parece real: voz clonada de pessoa real, avatar ou cena realista, ou pessoa real dizendo o que não disse (critério do YouTube).
   O YouTube pode pôr o rótulo de IA sozinho; confira no Studio depois de postar.

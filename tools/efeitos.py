@@ -417,3 +417,123 @@ def flash(arr, t, dur=0.12):
         return arr
     k = 1 - t / dur
     return (arr.astype(np.float32) * (1 - 0.75 * k) + 255 * 0.75 * k).astype(np.uint8)
+
+
+# ------------------------------------------------------------------ formato "abertura crua + checagem"
+SELOS = {                                    # selo de cada fala (o placar soma no fim)
+    "FATO": (30, 160, 80), "VERDADE": (30, 160, 80), "TRUE": (30, 160, 80), "FACT": (30, 160, 80),
+    "MEIA-VERDADE": (240, 170, 0), "HALF-TRUE": (240, 170, 0), "MISSING CONTEXT": (240, 170, 0),
+    "OPINIÃO": (40, 110, 220), "OPINION": (40, 110, 220),
+    "EXAGERO": (240, 110, 20), "EXAGGERATED": (240, 110, 20),
+    "FALSO": VERMELHO, "MENTIRA": VERMELHO, "FALSE": VERMELHO,
+}
+
+
+def cor_selo(texto):
+    return SELOS.get(texto.upper(), (60, 60, 60))
+
+
+def vhs(arr, k, semente=0):
+    """Imagem de fita voltando: linhas, faixas tremidas, cor separada. k = força (0-1)."""
+    if k <= 0:
+        return arr
+    a = arr.astype(np.int16)
+    h, w = a.shape[:2]
+    r = random.Random(semente)
+    desl = int(10 * k)
+    if desl:
+        a[:, :, 0] = np.roll(a[:, :, 0], desl, axis=1)
+        a[:, :, 2] = np.roll(a[:, :, 2], -desl, axis=1)
+    for _ in range(int(3 + 5 * k)):                     # faixas que escorregam pro lado
+        y0 = r.randrange(0, h - 20)
+        y1 = min(h, y0 + r.randrange(8, max(10, h // 10)))
+        a[y0:y1] = np.roll(a[y0:y1], r.randrange(-int(60 * k) - 1, int(60 * k) + 1), axis=1)
+    a[::4] = (a[::4] * (1 - 0.35 * k)).astype(np.int16)  # linhas de varredura
+    cinza = a.mean(axis=2, keepdims=True)
+    a = a * (1 - 0.3 * k) + cinza * 0.3 * k
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
+def icone_rebobina(tam=90):
+    """Dois triângulos ◀◀ brancos com contorno (desenhado, não depende da fonte)."""
+    img = Image.new("RGBA", (int(tam * 2.1), tam), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for i in range(2):
+        x = i * tam
+        d.polygon([(x + tam, 4), (x + tam, tam - 4), (x + 6, tam // 2)], fill=BRANCO, outline=PRETO, width=5)
+    return img
+
+
+def holofote(arr, cx, cy, r, forca):
+    """Escurece tudo fora de um círculo em volta de (cx, cy) (pixels). forca 0-1."""
+    if forca <= 0:
+        return arr
+    h, w = arr.shape[:2]
+    yy, xx = np.ogrid[:h, :w]
+    dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+    m = np.clip((dist - r) / (r * 0.6), 0, 1)[..., None]
+    return (arr * (1 - 0.62 * forca * m)).astype(np.uint8)
+
+
+def nota_contexto(texto, fonte_txt, largura, titulo="CONTEXTO QUE FALTOU"):
+    """Nota de contexto por cima do vídeo (o visual das notas da comunidade, sem marca de rede nenhuma):
+    cartão escuro, ícone de pessoas, título, o fato e a fonte."""
+    pad = int(largura * 0.05)
+    ft, fx_, fs = fonte(int(largura * 0.05)), fonte(int(largura * 0.058)), fonte(int(largura * 0.034))
+    linhas = quebra(texto, 28)
+    alt_t = int(ft.size * 1.6)
+    alt_ln = int(fx_.size * 1.3)
+    alt_f = int(fs.size * 1.8) if fonte_txt else 0
+    h = pad + alt_t + len(linhas) * alt_ln + alt_f + pad
+    img = Image.new("RGBA", (largura, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, largura - 1, h - 1], radius=26, fill=(28, 31, 36, 242), outline=(90, 98, 110, 255), width=3)
+    # ícone: duas cabecinhas
+    ic = int(ft.size * 0.9)
+    for i, cor in enumerate(((120, 180, 255), (90, 150, 230))):
+        x = pad + i * int(ic * 0.55)
+        d.ellipse([x, pad + 2, x + ic * 0.5, pad + 2 + ic * 0.5], fill=cor)
+        d.pieslice([x - ic * 0.15, pad + ic * 0.55, x + ic * 0.65, pad + ic * 1.3], 180, 360, fill=cor)
+    d.text((pad + int(ic * 1.35), pad), titulo.upper(), font=ft, fill=(140, 190, 255))
+    y = pad + alt_t
+    for ln in linhas:
+        d.text((pad, y), ln, font=fx_, fill=(240, 240, 240))
+        y += alt_ln
+    if fonte_txt:
+        d.text((pad, y + 8), fonte_txt, font=fs, fill=(150, 160, 175))
+    return img
+
+
+def selo(texto, tam=44):
+    """Selo da fala (FATO, MEIA-VERDADE, OPINIÃO, EXAGERO, FALSO) na cor de cada um."""
+    cor = cor_selo(texto)
+    return pilula(texto, tam, fundo=cor, cor=PRETO if cor == (240, 170, 0) else BRANCO)
+
+
+def medidor(nivel, prog, largura, rotulos=("VERDADE", "MEIA", "EXAGERO", "FALSO"), titulo="VEREDITO", resumo=""):
+    """Veredito: régua colorida (verde -> vermelho) com o ponteiro andando até 'nivel' (0-1) e o placar embaixo."""
+    pad = int(largura * 0.05)
+    ft, fr, fs = fonte(int(largura * 0.06)), fonte(int(largura * 0.036)), fonte(int(largura * 0.036))
+    barra_h = int(largura * 0.06)
+    h = pad + int(ft.size * 1.5) + barra_h + int(fr.size * 2.4) + (int(fs.size * 1.8) if resumo else 0) + pad
+    img = Image.new("RGBA", (largura, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, largura - 1, h - 1], radius=26, fill=BRANCO + (248,))
+    tw = _tam_texto(d, titulo, ft)[0]
+    d.text(((largura - tw) // 2, pad - 6), titulo, font=ft, fill=PRETO)
+    y = pad + int(ft.size * 1.5)
+    x0, x1 = pad, largura - pad
+    cores = [(30, 160, 80), (240, 170, 0), (240, 110, 20), VERMELHO]
+    seg = (x1 - x0) / len(cores)
+    for i, c in enumerate(cores):
+        d.rectangle([x0 + i * seg, y, x0 + (i + 1) * seg, y + barra_h], fill=c)
+    for i, ro in enumerate(rotulos[:len(cores)]):
+        rw = _tam_texto(d, ro, fr)[0]
+        d.text((x0 + (i + 0.5) * seg - rw / 2, y + barra_h + 10), ro, font=fr, fill=PRETO)
+    k = sai_rapido(prog)
+    pos = x0 + (x1 - x0) * min(max(nivel, 0), 1) * k + math.sin(prog * 18) * 6 * (1 - k)
+    d.polygon([(pos - 18, y - 22), (pos + 18, y - 22), (pos, y + barra_h * 0.6)], fill=PRETO)
+    if resumo:
+        rw = _tam_texto(d, resumo, fs)[0]
+        d.text(((largura - rw) // 2, y + barra_h + int(fr.size * 2.4)), resumo, font=fs, fill=(70, 70, 70))
+    return img

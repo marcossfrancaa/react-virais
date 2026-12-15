@@ -26,6 +26,10 @@ Toda montagem segue:
   real dizendo o que não disse (seção 7).
 - Evite trecho de TV, novela, show e jogo (Content ID bloqueia ou dá o dinheiro pro dono).
 - Nada de postar: a skill entrega os arquivos e o texto. **Quem posta é o dono do canal.**
+- **YouTube (desde out. 2026):** Shorts que só sobem ou juntam trechos de outros sem mudança de verdade alcançam menos gente.
+  Comentário, análise e história contam como transformação: cada fala sua precisa acrescentar algo que o original não tem.
+- **Kwai:** original é o vídeo gravado e produzido por quem posta, com a pessoa aparecendo. Material da internet não conta
+  como original. Pro Kwai, você fica na tela quase o tempo todo (use `por_cima` nas falas e trechos curtos do original).
 
 ## 2. O que a pessoa manda
 1. O vídeo original (`principal`).
@@ -35,11 +39,15 @@ Toda montagem segue:
 
 ## 3. Passo a passo
 0. **Pesquisa antes de montar (todo vídeo):** veja `referencias/pesquisa-outliers.md`. Ache 3 a 5 reacts que bombaram no subnicho do canal nos últimos 3 meses, **só de quem reage sem ser famoso** (react de famoso viraliza pela pessoa, não pelo tema), e confira que o vídeo original escolhido também chama atenção sozinho. Leia a transcrição do melhor (vidIQ ou "Mostrar transcrição" no YouTube) pra ver em que segundo quem reage entra e quanto tempo o original corre sem pausa. Copie esse **ritmo**, nunca as falas.
+0.5. **Dossiê e falas antes de gravar (todo vídeo):** siga `referencias/falas-inteligentes.md`. Pesquise quem é a pessoa,
+   o contexto, o que foi cortado, o que os comentários discutem e os dados oficiais. Anote cada fato com fonte e data em
+   `dossie.md` (modelo em `exemplo/dossie.md`). Escreva as falas no `texto` de cada bloco `eu`, cada uma com uma `funcao`
+   diferente, e rode `python tools/roteiro.py projetos/<nome>`: sai o roteiro pra gravar na ordem.
 1. Copie `exemplo/` pra `projetos/<nome>/` e ponha os vídeos em `projetos/<nome>/entrada/` (`original.mp4` e `eu.mp4`).
 2. `python tools/trechos.py projetos/<nome>`: mostra onde ele fala e onde fica calado (sugere o `reacao`)
    e as frases do original.
-3. Escreva o `react.json` (seção 4). Alterne `clipe` e `eu`. Ele entra **logo depois da frase polêmica**
-   (o original congela ali).
+3. Escreva o `react.json` (seção 4). Escolha a `abertura`: o auge da polêmica, até 3 s, que abre o vídeo sozinho.
+   Alterne `clipe` e `eu`. Ele entra **logo depois da frase polêmica** (o original congela ali).
 4. `python tools/render.py projetos/<nome>` (em pé; sai o master 1080x1920 a 60 quadros por segundo) e, se for também pro YouTube normal,
    `TELA=horizontal python tools/render.py projetos/<nome>`.
 5. `python tools/medir.py projetos/<nome>` (e `TELA=horizontal ...`). Arrume toda FALHA e rode de novo.
@@ -93,6 +101,40 @@ Toda montagem segue:
   `{"arquivo": "entrada/musica.mp3"}` pra música sua, ou `false` sem trilha. Ela abaixa sozinha quando alguém fala.
 - `original_db`: o original fica 3 dB abaixo da sua voz (padrão -3).
 
+**Formato abertura crua + checagem** (opcional, o padrão recomendado):
+```json
+"abertura": [[41.0, 43.5]],
+"rotulo_pausa": ["PERAÍ", "VOLTA ISSO", "ESPERA AÍ"],
+"roteiro": [
+  {"clipe": [0.0, 9.0]},
+  {"eu": [4.0, 10.0], "funcao": "contexto", "replay": 1.5, "foco": [0.52, 0.38],
+   "nota": {"texto": "O vídeo foi cortado antes da resposta.", "fonte": "Live completa, 12/03"}, "selo": "MEIA-VERDADE"},
+  {"clipe": [9.0, 18.0]},
+  {"eu": [10.0, 16.0], "funcao": "concordo_viro", "por_cima": true, "velocidade": 0.5, "selo": "EXAGERO"},
+  {"clipe": [18.0, 26.0]},
+  {"eu": [16.0, 23.0], "funcao": "pergunta", "veredito": {"nivel": 0.7}}
+]
+```
+- `abertura`: lista de trechos `[ini, fim]` do original (total até 3 s; o `medir.py` avisa acima de 3 e reprova acima de 5).
+  Tela cheia, som do original, **sem você e sem nada escrito**. Congela no auge, a fita rebobina (som de fita) e aí
+  entra a sua faixa com a caixa. A capa (`render/capa.png`) é o 1º quadro depois da rebobinada.
+- `replay` (segundos, até 2): antes de congelar, repete esse final em câmera lenta (0,5x), mudo, com o selo REPLAY.
+- `foco: [x, y]` (0 a 1 no original) + `foco_em` (segundos no bloco, opcional) + `foco_zoom` (padrão 1,5): aproximação
+  dramática no ponto com tremida e som de impacto; o resto escurece (holofote). Riscos e círculo acompanham o zoom.
+- `por_cima: true` + `velocidade` (padrão 0,5): o original não congela; segue mudo e devagar enquanto você fala,
+  e sua tela fica menor. Use no meio, pra não parecer tudo igual.
+- `rotulo_pausa`: texto ou lista pro selo da pausa (muda a cada pausa). Sem ele, a skill varia sozinha
+  (PAUSEI, PERAÍ, VOLTA ISSO, ESPERA AÍ...). Num bloco, `"rotulo_pausa": "..."` fixa só aquele.
+- `nota: {texto, fonte, em, ate}`: nota de contexto escura por cima do original (o fato que faltou). **Sem `fonte` o
+  `medir.py` reprova.** Nenhuma marca de rede social no desenho.
+- `selo`: FATO, MEIA-VERDADE, OPINIÃO, EXAGERO ou FALSO (ou TRUE, HALF-TRUE, OPINION, EXAGGERATED, FALSE). Aparece
+  no canto da sua tela perto do fim da fala (`selo_em` muda) e soma no placar.
+- `veredito: {nivel, texto, em}`: régua VERDADE → FALSO com o ponteiro andando até `nivel` (0 a 1); embaixo, o placar
+  dos selos (ou o `texto`). Use na última fala.
+- `funcao` de cada fala: `contexto`, `concordo_viro`, `dado`, `contraponto`, `pergunta`, `previsao`, `veredito`.
+  Com 3 falas ou mais, o `medir.py` avisa se tiver menos de 3 funções diferentes.
+- Fala com `nota`, `cartao` ou `veredito` deixa a sua tela um pouco menor pra caber o cartão sem tampar o seu rosto.
+
 ## 5. Como fica a tela (padrão da skill)
 **Em pé 1080x1920:**
 - Você em cima, grande (uns 40% da tela quando o original roda, 55% quando você fala), rosto inteiro.
@@ -137,6 +179,14 @@ os sons são sintetizados (sem banco de som, sem direito autoral).
 | Carimbo | veredito de 1 palavra | subida + boom |
 | Contador 1/3, 2/3 | lista de pontos (segura até o fim) | pop |
 | Legenda palavra por palavra | sempre | - |
+| Abertura crua (tela cheia, sem texto) + congela + fita rebobinando | início do vídeo | boom + rebobina |
+| Rótulo da pausa que muda (PERAÍ, VOLTA ISSO...) | cada pausa | scratch |
+| Replay em câmera lenta (0,5x) | antes de congelar no detalhe | rebobina |
+| Foco dramático + holofote | o detalhe que muda tudo (mantém a aproximação com som) | whoosh + impacto |
+| Original rodando mudo por baixo da sua voz | falas do meio (`por_cima`) | - |
+| Nota de contexto com fonte | o fato que faltou | nota |
+| Selo da fala (FATO, EXAGERO...) | fim de cada fala | pop |
+| Veredito com placar | última fala | subida + boom |
 Varie: não use o mesmo efeito em todos os blocos nem a mesma ordem em todo vídeo.
 
 ## 7. Título, descrição e entrega

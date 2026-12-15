@@ -77,7 +77,14 @@
         0.4
       ],
       "rotulo": "OLHA ISSO",
-      "ponto": "1/3"
+      "ponto": "1/3",
+      "funcao": "contexto",
+      "replay": 1.5,
+      "foco": [
+        0.55,
+        0.4
+      ],
+      "selo": "MEIA-VERDADE"
     },
     {
       "clipe": [
@@ -90,12 +97,12 @@
         11.0,
         19.5
       ],
-      "cartao": {
-        "titulo": "MALAQUIAS 3:10",
-        "texto": "Tragam o dízimo todo ao depósito do templo.",
-        "fonte": "Bíblia",
-        "em": 0.8
-      }
+      "funcao": "dado",
+      "nota": {
+        "texto": "Na Bíblia o dízimo aparece como oferta do povo, não como multa.",
+        "fonte": "Malaquias 3:10"
+      },
+      "selo": "FATO"
     },
     {
       "clipe": [
@@ -108,10 +115,19 @@
         19.5,
         27.0
       ],
-      "carimbo": "ESCOLHA",
       "punch": [
         1.2
-      ]
+      ],
+      "funcao": "pergunta",
+      "veredito": {
+        "nivel": 0.4
+      }
     }
+  ],
+  "abertura": [
+    [
+      24.0,
+      26.5
+    ]
   ]
 }

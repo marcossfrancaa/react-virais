@@ -1,7 +1,8 @@
 """Sons de impacto e trilha feitos em código (sem direito autoral de ninguém), mixagem e volume por plataforma.
 
 - Cada efeito da tela tem o seu som: whoosh (troca), pop (texto entra), boom (congelou / carimbo),
-  scratch (pausa o vídeo), tique (círculo), ding (cartão de fato), subida (antes do veredito).
+  scratch (pausa o vídeo), tique (círculo), ding (cartão de fato), subida (antes do veredito),
+  rebobina (abertura voltando), nota (nota de contexto), impacto (aproximação dramática no detalhe).
 - Trilha de fundo baixinha que muda a cada vídeo (semente) ou uma música sua (Suno etc.) em "trilha".
 - A trilha abaixa sozinha quando alguém fala (a sua voz e a do vídeo original ficam sempre por cima).
 - Sai um áudio pra cada plataforma no volume dela (plataformas.py), com limitador e medido de novo.
@@ -100,7 +101,34 @@ def subida():
     return 0.5 * x * env(len(x), 0.3, 0.05)
 
 
-EFEITOS = dict(whoosh=whoosh, pop=pop, boom=boom, scratch=scratch, tique=tique, ding=ding, subida=subida)
+def rebobina():
+    """Fita voltando (VHS): chiado que acelera e tom que desce em zigue-zague."""
+    d = 0.75
+    t = T(d)
+    f = 1800 * np.exp(-t * 1.6) + 260 + 220 * np.sin(2 * np.pi * 14 * t)
+    x = 0.35 * tom(f, d, "tri") + 0.45 * ruido(d, 0.85) * (0.5 + 0.5 * np.sin(2 * np.pi * 22 * t))
+    return 0.5 * x * env(len(x), 0.01, 0.12)
+
+
+def nota():
+    """Nota de contexto entrando: dois toques curtos e limpos (notificação)."""
+    d = 0.5
+    t = T(d)
+    a = tom(hz(84), d) * np.exp(-t * 18)
+    b = np.concatenate([np.zeros(int(0.09 * SR)), (tom(hz(91), d) * np.exp(-t * 14))[:len(t) - int(0.09 * SR)]])
+    return 0.4 * (a + b)
+
+
+def impacto():
+    """Aproximação dramática: estalo seco + grave curto (o zoom com som)."""
+    d = 0.6
+    t = T(d)
+    x = 0.8 * tom(45 + 90 * np.exp(-t * 25), d) * np.exp(-t * 7) + 0.5 * ruido(d, 0.6) * np.exp(-t * 45)
+    return 0.9 * x * env(len(x), 0.001, 0.15)
+
+
+EFEITOS = dict(whoosh=whoosh, pop=pop, boom=boom, scratch=scratch, tique=tique, ding=ding, subida=subida,
+               rebobina=rebobina, nota=nota, impacto=impacto)
 _cache = {}
 
 

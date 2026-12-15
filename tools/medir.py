@@ -68,7 +68,7 @@ def main():
 
     # ---- monetização: sua voz, trecho do original
     eu = sum(b["dur"] for b in reg["blocos"] if b["tipo"] == "eu")
-    orig = [b["dur"] for b in reg["blocos"] if b["tipo"] == "clipe"]
+    orig = [b["dur"] for b in reg["blocos"] if b["tipo"] in ("clipe", "abertura")]
     pc = eu / d * 100
     if pc < 20:
         r(FALHA, "sua voz", f"{pc:.0f}% do vídeo. Mínimo 20% (meta 25% ou mais): react sem comentário é conteúdo reutilizado")
@@ -87,6 +87,30 @@ def main():
     r(FALHA if po > 75 else OK, "original no total", f"{po:.0f}% do vídeo (máximo 75%)")
     if len([b for b in reg["blocos"] if b["tipo"] == "eu"]) < 2:
         r(FALHA, "comentários", "só 1 comentário seu. Entre pelo menos 2 vezes no meio do vídeo")
+
+    # ---- formato abertura crua + checagem
+    ab = sum(b["dur"] for b in reg["blocos"] if b["tipo"] == "abertura")
+    if ab:
+        if ab > 5:
+            r(FALHA, "abertura crua", f"{ab:.1f}s. Máximo 5 s (ideal até 3 s): só o auge da polêmica")
+        elif ab > 3:
+            r(AVISO, "abertura crua", f"{ab:.1f}s. Ideal até 3 s")
+        else:
+            r(OK, "abertura crua", f"{ab:.1f}s, depois congela e rebobina")
+    fun = [f for f in reg.get("funcoes", []) if f]
+    n_eu = len([b for b in reg["blocos"] if b["tipo"] == "eu"])
+    if n_eu >= 3:
+        if len(set(fun)) < 3:
+            r(AVISO, "falas variadas", f"{len(set(fun))} função(ões) diferentes nas suas falas ({', '.join(sorted(set(fun))) or 'nenhuma marcada'}). "
+              "Use pelo menos 3 (contexto, concordo_viro, dado, contraponto, pergunta, previsao, veredito)")
+        else:
+            r(OK, "falas variadas", f"{len(set(fun))} funções: {', '.join(sorted(set(fun)))}")
+    sem_fonte = [c for c in reg.get("checagens", []) if not c["fonte"]]
+    if sem_fonte:
+        r(FALHA, "fonte das checagens", f"{len(sem_fonte)} nota(s)/cartão(ões) sem \"fonte\" (ex.: {sem_fonte[0]['t']}s). "
+          "Fato na tela sem fonte não entra")
+    elif reg.get("checagens"):
+        r(OK, "fonte das checagens", f"{len(reg['checagens'])} com fonte")
 
     # ---- ritmo: eventos visuais
     ev = [t for t, k in reg["eventos"] if k != "legenda"]

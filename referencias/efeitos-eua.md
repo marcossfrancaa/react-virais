@@ -18,6 +18,9 @@ Pesquisa de 13/12/2026 em guias de edição e estudos de clipes curtos. Tudo foi
 | Cortar silêncio e usar só o trecho necessário do original | ritmo e reuso menor | `trechos.py` + regra de 15 s |
 | Picture-in-picture / tela dividida | os dois ao mesmo tempo | layout em pé (você em cima) e deitado (lado a lado) |
 | 1080x1920, 30 fps, AAC 48 kHz | padrão das plataformas | `render.py` |
+| Abertura fria (cold open) com o auge, depois rebobina | prende nos 3 primeiros segundos | `abertura` |
+| Replay em câmera lenta + zoom dramático com holofote | mostra o detalhe que ninguém viu | `replay`, `foco` |
+| Nota de contexto com fonte, selo por fala e veredito no fim | formato de checagem que quase não existe no react brasileiro | `nota`, `selo`, `veredito` |
 
 ## Fontes
 - Estudo de 13,5 milhões de clipes (legendas animadas, palavras por vez, posição): https://www.opus.pro/blog

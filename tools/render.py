@@ -10,6 +10,7 @@ e eventos.json (o medir.py lê).
 """
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -27,6 +28,12 @@ from comum import FORMATOS, FPS, SR, audio, caminho, carregar_env, duracao, proj
 T_CAPA = 1.6          # a capa (texto grande) fica até aqui
 T_TROCA = 0.25        # tempo da animação do tamanho das telas
 T_LOOP = 0.35         # fim emenda no começo
+T_CONGELA_AB = 0.22   # abertura: congela no auge antes de rebobinar
+T_REBOBINA = 0.62     # abertura: fita voltando até o começo do react
+PAUSAS = {"pt": ["PAUSEI", "PERAÍ", "VOLTA ISSO", "ESPERA AÍ", "OPA"],
+          "es": ["PAUSA", "ESPERA", "REGRESA ESO", "UN MOMENTO"],
+          "en": ["PAUSE", "WAIT", "RUN IT BACK", "HOLD ON"]}
+NOTA_TITULO = {"pt": "CONTEXTO QUE FALTOU", "es": "CONTEXTO QUE FALTÓ", "en": "MISSING CONTEXT"}
 
 
 # ------------------------------------------------------------------ layout
@@ -98,6 +105,18 @@ def compila(cfg, raiz):
     blocos, t = [], 0.0
     ult_fim = None
     rot = cfg["roteiro"]
+    # abertura crua: o trecho mais polêmico, tela cheia, sem você e sem texto; congela no auge e rebobina
+    ab = cfg.get("abertura")
+    if ab:
+        trechos = ab if isinstance(ab[0], (list, tuple)) else [ab]
+        for a, b in trechos:
+            if b <= a:
+                sys.exit("abertura: trecho com fim antes do começo")
+            blocos.append({"tipo": "abertura", "t0": t, "dur": b - a, "de": a, "ate": b, "item": {}})
+            t += b - a
+        blocos.append({"tipo": "rebobina", "t0": t, "dur": T_CONGELA_AB + T_REBOBINA, "de": None, "ate": None,
+                       "item": {}})
+        t += T_CONGELA_AB + T_REBOBINA
     for i, it in enumerate(rot):
         if "clipe" in it:
             a, b = it["clipe"]
@@ -132,15 +151,27 @@ def compila(cfg, raiz):
     return blocos, t, principal, eu
 
 
+def alvo_m(b):
+    """Tamanho da sua tela no bloco: 1 = você falando com o original pausado; por_cima = o vídeo segue grande."""
+    if b["tipo"] != "eu":
+        return 0.0
+    it = b["item"]
+    if it.get("por_cima"):
+        return 0.3
+    if it.get("nota") or it.get("veredito") or it.get("cartao"):
+        return 0.6          # sobra espaço pro cartão sem esconder o seu rosto
+    return 1.0
+
+
 def modo(blocos, t):
     """m(t) com a troca animada (T_TROCA) centrada em cada corte."""
     for b in blocos:
         if b["t0"] <= t < b["t0"] + b["dur"]:
-            alvo = 1.0 if b["tipo"] == "eu" else 0.0
+            alvo = alvo_m(b)
             ant = next((x for x in reversed(blocos) if x["t0"] < b["t0"]), None)
             if ant is None:
                 return alvo
-            vem = 1.0 if ant["tipo"] == "eu" else 0.0
+            vem = alvo_m(ant)
             k = (t - b["t0"]) / T_TROCA
             return vem + (alvo - vem) * fx.suave(k) if k < 1 else alvo
     return 0.0
@@ -167,6 +198,24 @@ def esconde(arr, caixas_px):
             reg = img.crop((x0, y0, x1, y1)).filter(ImageFilter.GaussianBlur(18))
             img.paste(reg, (x0, y0))
     return np.asarray(img)
+
+
+def zoom_reg(arr, z, cx, cy, tfs):
+    """fx.zoom guardando a transformação (as marcações no original acompanham o zoom)."""
+    if z <= 1.001:
+        return arr
+    h, w = arr.shape[:2]
+    nw, nh = int(w / z), int(h / z)
+    x0 = int(min(max(cx * w - nw / 2, 0), w - nw))
+    y0 = int(min(max(cy * h - nh / 2, 0), h - nh))
+    tfs.append((x0, y0, w / nw, h / nh))
+    return fx.zoom(arr, z, cx, cy)
+
+
+def aplica_tf(x, y, tfs):
+    for x0, y0, sx, sy in tfs:
+        x, y = (x - x0) * sx, (y - y0) * sy
+    return x, y
 
 
 def recorta(arr, w, h, ancora_y=0.5):
@@ -201,12 +250,42 @@ def main():
         x0, y0 = mapa_ponto(c["x"], c["y"], w0, h0, Wp, Hp, pcx, pcy)
         x1, y1 = mapa_ponto(c["x"] + c["w"], c["y"] + c["h"], w0, h0, Wp, Hp, pcx, pcy)
         caixas_esc.append((x0, y0, x1, y1))
+    # T0 = onde começa o react de verdade (depois da abertura crua + rebobinada)
+    T0 = next((b["t0"] for b in blocos if b["tipo"] not in ("abertura", "rebobina")), 0.0)
+    # abertura em tela cheia: se o formato do original bate com a tela, cobre; se não, centraliza com fundo borrado
+    asp_o, asp_t = w0 / h0, L.W / L.H
+    ab_cobre = max(asp_o, asp_t) / min(asp_o, asp_t) < 1.35
+    if ab_cobre:
+        FW, FH = L.W, L.H
+    else:
+        s_ = min(L.W / w0, L.H / h0)
+        FW, FH = int(w0 * s_) // 2 * 2, int(h0 * s_) // 2 * 2
+    caixas_ab = []
+    for c in cfg.get("esconder", []):
+        x0, y0 = mapa_ponto(c["x"], c["y"], w0, h0, FW, FH, 0.5, 0.5)
+        x1, y1 = mapa_ponto(c["x"] + c["w"], c["y"] + c["h"], w0, h0, FW, FH, 0.5, 0.5)
+        caixas_ab.append((x0, y0, x1, y1))
+
+    def tela_cheia(fr):
+        fr = esconde(fr, caixas_ab)
+        if ab_cobre:
+            return Image.fromarray(np.ascontiguousarray(fr))
+        peq = Image.fromarray(fr).resize((max(FW // 10, 2), max(FH // 10, 2)))
+        s2 = max(L.W / peq.width, L.H / peq.height)
+        fundo = peq.resize((int(peq.width * s2) + 2, int(peq.height * s2) + 2)).filter(ImageFilter.GaussianBlur(3))
+        fundo = fundo.crop(((fundo.width - L.W) // 2, (fundo.height - L.H) // 2,
+                            (fundo.width - L.W) // 2 + L.W, (fundo.height - L.H) // 2 + L.H))
+        fundo = Image.fromarray((np.asarray(fundo) * 0.45).astype(np.uint8))
+        fundo.paste(Image.fromarray(np.ascontiguousarray(fr)), ((L.W - FW) // 2, (L.H - FH) // 2))
+        return fundo
 
     # ---------------- legenda (palavras com tempo no vídeo final)
     idioma = cfg.get("idioma", "pt")
     palavras = []
     for b in blocos:
         it = b["item"]
+        if b["tipo"] in ("abertura", "rebobina"):
+            continue                          # abertura crua: sem nada escrito por cima
         if b["tipo"] == "clipe" and (cfg.get("principal_tem_legenda") or it.get("legenda") is False):
             continue
         if b["tipo"] == "clipe":
@@ -241,10 +320,25 @@ def main():
         caixa_capa = None
     t_atual = [0.0]
     caixa_ok = faz_caixa() if tela == "vertical" else None
-    pausa_img = fx.pilula(cfg.get("rotulo_pausa", "PAUSEI"), 40)
-    cartoes, carimbos, pontos = {}, {}, {}
+    rp_cfg = cfg.get("rotulo_pausa")
+    lista_pausa = [rp_cfg] if isinstance(rp_cfg, str) else (rp_cfg or PAUSAS.get(idioma, PAUSAS["en"]))
+    pausas_img, n_pausa = {}, 0
+    replay_img = fx.pilula("REPLAY 0.5x", 36, fundo=fx.PRETO)
+    cartoes, carimbos, pontos, notas, selos_img = {}, {}, {}, {}, {}
+    selos_ate = []                     # placar: selos já mostrados até cada bloco
+    LARG_PECA = 840 if tela == "vertical" else 900
     for k, b in enumerate(blocos):
         it = b["item"]
+        if b["tipo"] == "eu" and k > 0 and blocos[k - 1]["tipo"] == "clipe" and not it.get("por_cima"):
+            pausas_img[k] = fx.pilula(it.get("rotulo_pausa") or lista_pausa[n_pausa % len(lista_pausa)], 40)
+            n_pausa += 1
+        if it.get("nota"):
+            nt = it["nota"]
+            notas[k] = fx.nota_contexto(nt["texto"], nt.get("fonte", ""), LARG_PECA,
+                                        nt.get("titulo") or NOTA_TITULO.get(idioma, NOTA_TITULO["en"]))
+        if it.get("selo"):
+            selos_img[k] = fx.selo(it["selo"].upper(), 44)
+            selos_ate.append((k, it["selo"].upper()))
         if it.get("cartao"):
             c = it["cartao"]
             cartoes[k] = fx.cartao(c["titulo"], c["texto"], c.get("fonte", ""), 880 if tela == "vertical" else 900)
@@ -253,17 +347,69 @@ def main():
         if it.get("ponto"):
             pontos[k] = fx.pilula(it["ponto"], 40, fundo=fx.AMARELO, cor=fx.PRETO)
 
+    def resumo_selos(k):
+        cont = {}
+        for kk, sl in selos_ate:
+            if kk <= k:
+                cont[sl] = cont.get(sl, 0) + 1
+        return "  ·  ".join(f"{n} {sl}" for sl, n in cont.items())
+    ROT_MEDIDOR = {"pt": ("VERDADE", "MEIA", "EXAGERO", "FALSO"), "es": ("VERDAD", "MEDIA", "EXAGERO", "FALSO"),
+                   "en": ("TRUE", "HALF", "EXAGGERATED", "FALSE")}.get(idioma, ("TRUE", "HALF", "EXAGGERATED", "FALSE"))
+    TIT_MEDIDOR = {"pt": "VEREDITO", "es": "VEREDICTO"}.get(idioma, "VERDICT")
+
+    def info_eu(b):
+        """Tempos do bloco em que você fala: replay em câmera lenta, foco, por cima."""
+        it = b["item"]
+        rep_ = min(float(it.get("replay", 0) or 0), 2.0)
+        t_rep = min(rep_ / 0.5, max(b["dur"] - 0.6, 0)) if rep_ > 0 else 0.0
+        foco_em = it.get("foco_em", t_rep + 0.35) if it.get("foco") else None
+        return rep_, t_rep, foco_em
+
     # ---------------- sons (t, nome) e eventos (pro medir.py)
-    sfx, eventos = [(T_CAPA, "pop")], [(0.0, "capa"), (T_CAPA, "caixa")]
+    sfx, eventos = [(T0 + T_CAPA, "pop")], [(T0, "capa"), (T0 + T_CAPA, "caixa")]
+    funcoes, checagens = [], []
     for k, b in enumerate(blocos):
         it, t0 = b["item"], b["t0"]
-        if k > 0:
+        if b["tipo"] == "abertura":
+            if k == 0:
+                eventos.append((0.0, "abertura"))
+            continue
+        if b["tipo"] == "rebobina":
+            sfx += [(t0, "boom"), (t0 + T_CONGELA_AB, "rebobina")]
+            eventos.append((t0, "rebobina"))
+            continue
+        if k > 0 and blocos[k - 1]["tipo"] != "rebobina":
             sfx.append((max(t0 - 0.2, 0), "whoosh"))
             eventos.append((t0, "corte"))
         if b["tipo"] == "eu":
-            if k > 0 and blocos[k - 1]["tipo"] == "clipe":
+            rep_, t_rep, foco_em = info_eu(b)
+            funcoes.append(it.get("funcao") or "")
+            if k in pausas_img:
                 sfx.append((t0, "scratch"))
                 eventos.append((t0, "pausa"))
+            if rep_:
+                sfx.append((t0 + 0.05, "rebobina"))
+                eventos.append((t0, "replay"))
+            if foco_em is not None:
+                sfx += [(t0 + max(foco_em - 0.15, 0), "whoosh"), (t0 + foco_em, "impacto")]
+                eventos.append((t0 + foco_em, "foco"))
+            if it.get("por_cima"):
+                eventos.append((t0, "por_cima"))
+            if k in notas:
+                tn = t0 + it["nota"].get("em", t_rep + 0.5)
+                sfx.append((tn, "nota"))
+                eventos.append((tn, "nota"))
+                checagens.append({"tipo": "nota", "t": round(tn, 2), "fonte": bool(it["nota"].get("fonte"))})
+            if k in selos_img:
+                ts_ = t0 + it.get("selo_em", max(b["dur"] - 1.2, 0.4))
+                sfx.append((ts_, "pop"))
+                eventos.append((ts_, "selo"))
+            if it.get("veredito"):
+                tv = t0 + it["veredito"].get("em", max(b["dur"] - 2.6, 0.3))
+                sfx += [(max(tv - 0.6, t0), "subida"), (tv + 0.8, "boom")]
+                eventos.append((tv, "veredito"))
+            if it.get("cartao"):
+                checagens.append({"tipo": "cartao", "t": round(t0, 2), "fonte": bool(it["cartao"].get("fonte"))})
             for ri, _ in enumerate(it.get("risca", [])):
                 sfx.append((t0 + 0.3 + 0.5 * ri, "tique"))
                 eventos.append((t0 + 0.3 + 0.5 * ri, "risca"))
@@ -294,9 +440,9 @@ def main():
     if not a.so_video:
         falas, original = [], []
         for b in blocos:
-            if b["tipo"] == "clipe":
+            if b["tipo"] in ("clipe", "abertura"):
                 original.append((b["t0"], audio(principal, b["de"], b["dur"])))
-            else:
+            elif b["tipo"] == "eu":
                 falas.append((b["t0"], audio(b["audio"], b["de"], b["dur"])))
         tr = cfg.get("trilha", {"semente": abs(hash(cfg.get("titulo", ""))) % 10000})
         musica = None
@@ -329,9 +475,36 @@ def main():
         loop_reacao = [q.copy() for q in quadros(eu, reacao[0], min(reacao[1] - reacao[0], 4.0), We, He, ecx, ecy)]
         loop_reacao = loop_reacao + loop_reacao[::-1]          # ping-pong: sem pulo na emenda
 
+    def lento(arq, ini, dur_src, vel, W_, H_, cx_, cy_, n):
+        """n quadros do trecho tocando em 'vel' (0.5 = metade da velocidade)."""
+        g = quadros(arq, max(ini, 0), dur_src + 0.2, W_, H_, cx_, cy_)
+        atual, lidos = None, 0
+        for j in range(n):
+            alvo = int(j * vel)
+            while lidos <= alvo:
+                q = next(g, None)
+                if q is None:
+                    break
+                atual, lidos = q, lidos + 1
+            yield atual
+
     def gera_blocos():
         for k, b in enumerate(blocos):
             n_q = int(round((b["t0"] + b["dur"]) * FPS)) - int(round(b["t0"] * FPS))
+            if b["tipo"] == "abertura":
+                n_ult = -1
+                for j, q in enumerate(quadros(principal, b["de"], b["dur"] + 0.2, FW, FH, 0.5, 0.5)):
+                    if j >= n_q:
+                        break
+                    yield k, j, q, None
+                    n_ult = j
+                for j in range(n_ult + 1, n_q):          # vídeo acabou antes: segura o último
+                    yield k, j, None, None
+                continue
+            if b["tipo"] == "rebobina":
+                for j in range(n_q):
+                    yield k, j, None, None
+                continue
             if b["tipo"] == "clipe":
                 gp = quadros(principal, b["de"], b["dur"] + 0.2, Wp, Hp, pcx, pcy)
                 ult_p = None
@@ -344,13 +517,31 @@ def main():
                         qe = ultimo_eu[0]
                     yield k, j, ult_p, qe
             else:
+                it = b["item"]
                 congelado = um_quadro(principal, b["congela"], Wp, Hp, pcx, pcy)
+                rep_, t_rep, _ = info_eu(b)
+                fonte_p = None
+                if it.get("por_cima"):
+                    vel = float(it.get("velocidade", 0.5))
+                    ini = it.get("por_cima_de", max(b["congela"] - b["dur"] * vel, 0))
+                    fonte_p = lento(principal, ini, b["dur"] * vel, vel, Wp, Hp, pcx, pcy, n_q)
+                elif rep_:
+                    fonte_p = lento(principal, b["congela"] - rep_, rep_, 0.5, Wp, Hp, pcx, pcy, int(t_rep * FPS))
                 if b["de"] is not None and b["ate"] is not None and b["audio"] == eu:
                     ge = quadros(eu, b["de"], b["dur"] + 0.2, We, He, ecx, ecy)
                 else:
                     ge = None
                 ult_e = None
+                ult_p = congelado
                 for j in range(n_q):
+                    qp_ = congelado
+                    if fonte_p is not None:
+                        q_ = next(fonte_p, None)
+                        if q_ is not None:
+                            ult_p = q_
+                            qp_ = q_
+                        elif it.get("por_cima"):
+                            qp_ = ult_p
                     if ge is not None:
                         qe = next(ge, None)
                         ult_e = qe if qe is not None else ult_e
@@ -358,7 +549,7 @@ def main():
                         ult_e = loop_reacao[j % len(loop_reacao)] if loop_reacao else ult_e
                     if ult_e is not None:
                         ultimo_eu[0] = ult_e
-                    yield k, j, congelado, ult_e
+                    yield k, j, qp_, ult_e
 
     ultimo_eu = [None]
     if eu:
@@ -375,7 +566,15 @@ def main():
                             "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), sem_audio], stdin=subprocess.PIPE)
     textos = []          # caixas de texto desenhadas (pro medir.py conferir a zona segura)
     primeiro = None
+    capa_quadro = None
     idx_g = 0
+    ab_ult = None                     # último quadro da abertura (congela no auge)
+    ab_guarda = []                    # quadros guardados pra rebobinar (meia resolução)
+    n_ab = sum(int(round(b["dur"] * FPS)) for b in blocos if b["tipo"] == "abertura")
+    n_reb = int(round(T_REBOBINA * FPS))
+    passo_ab = max(n_ab // max(n_reb, 1), 1)
+    i_ab = 0
+    icone = fx.icone_rebobina(90)
     for qi, (k, j, qp, qe) in enumerate(gera_blocos()):
         if qi >= N:
             break
@@ -383,19 +582,72 @@ def main():
         b = blocos[k]
         it = b["item"]
         tl = j / FPS                              # tempo dentro do bloco
+        if b["tipo"] == "abertura":
+            quadro = tela_cheia(qp) if qp is not None else ab_ult
+            ab_ult = quadro
+            if i_ab % passo_ab == 0:
+                ab_guarda.append(quadro.resize((L.W // 2, L.H // 2)))
+            i_ab += 1
+        elif b["tipo"] == "rebobina":
+            if tl < T_CONGELA_AB or not ab_guarda:
+                arr_ = fx.flash(np.asarray(ab_ult), tl, 0.1)
+                arr_ = fx.zoom(arr_, 1 + 0.06 * fx.sai_rapido(tl / T_CONGELA_AB))
+                dx, dy = fx.tremida(tl, 14, T_CONGELA_AB)
+                quadro = Image.fromarray(np.roll(arr_, (dy, dx), axis=(0, 1)))
+            else:
+                pr = min((tl - T_CONGELA_AB) / T_REBOBINA, 1.0)
+                idx = int(round((len(ab_guarda) - 1) * (1 - pr)))
+                arr_ = np.asarray(ab_guarda[idx].resize((L.W, L.H)))
+                quadro = Image.fromarray(fx.vhs(arr_, 0.6 + 0.4 * math.sin(pr * math.pi), semente=qi))
+                fx.cola(quadro, icone, L.seguro[0] + 30 + icone.width // 2, L.seguro[1] + 30 + icone.height // 2)
+        if b["tipo"] in ("abertura", "rebobina"):
+            if primeiro is None:
+                primeiro = quadro.copy()
+            if t > DUR_TOTAL - T_LOOP:
+                quadro = Image.blend(quadro, primeiro, fx.suave((t - (DUR_TOTAL - T_LOOP)) / T_LOOP))
+            enc.stdin.write(quadro.convert("RGB").tobytes())
+            continue
+        if b["tipo"] == "eu":
+            rep_, t_rep, foco_em = info_eu(b)
+        else:
+            rep_, t_rep, foco_em = 0, 0.0, None
+        tfs = []
         m = modo(blocos, t)
         (ex0, ey0, ex1, ey1), (px0, py0, px1, py1) = L.areas(m)
         quadro = Image.new("RGB", (L.W, L.H), (0, 0, 0))
 
         # --- original
         arr = esconde(qp, caixas_esc)
-        if b["tipo"] == "eu":
-            arr = fx.congela_visual(arr, tl, b["dur"])
-            arr = fx.flash(arr, tl)
+        congelou = b["tipo"] == "eu" and not it.get("por_cima") and tl >= t_rep
+        tc_ = tl - t_rep
+        if b["tipo"] == "eu" and not it.get("por_cima"):
+            if congelou:
+                arr = fx.congela_visual(arr, tc_, b["dur"] - t_rep)
+            arr = fx.flash(arr, tl if tl < t_rep or not rep_ else tc_)
+        elif it.get("por_cima"):
+            arr = (arr * 0.85).astype(np.uint8)            # mudo e mais escuro: a sua voz manda
         for z in it.get("zoom", []):
             dz = tl - z
             if 0 <= dz < 1.0:
-                arr = fx.zoom(arr, 1 + 0.18 * (fx.sai_rapido(dz / 0.12) if dz < 0.75 else 1 - fx.suave((dz - 0.75) / 0.25)))
+                arr = zoom_reg(arr, 1 + 0.18 * (fx.sai_rapido(dz / 0.12) if dz < 0.75 else 1 - fx.suave((dz - 0.75) / 0.25)),
+                               0.5, 0.45, tfs)
+        if foco_em is not None and tl >= foco_em - 0.05:
+            fxp, fyp = mapa_ponto(*it["foco"], w0, h0, Wp, Hp, pcx, pcy)
+            if congelou:
+                zc = 1 + 0.07 * fx.suave(tc_ / max(b["dur"] - t_rep, 0.1))
+                fxp, fyp = (fxp - Wp / 2) * zc + Wp / 2, (fyp - Hp * 0.45) * zc + Hp * 0.45
+            df = tl - foco_em
+            fim_f = b["dur"] - tl
+            k_f = fx.sai_rapido(df / 0.22) if df < 0.22 else 1.0
+            if fim_f < 0.25:
+                k_f *= fx.suave(fim_f / 0.25)
+            zf = 1 + (float(it.get("foco_zoom", 1.5)) - 1) * k_f
+            arr = zoom_reg(arr, zf, fxp / Wp, fyp / Hp, tfs)
+            hx, hy = aplica_tf(fxp, fyp, tfs[-1:])
+            arr = fx.holofote(arr, hx, hy, 0.22 * min(Wp, Hp), k_f)
+            if 0 <= df < 0.25:
+                dxf, dyf = fx.tremida(df, 18, 0.25, k)
+                arr = np.roll(arr, (dyf, dxf), axis=(0, 1))
         anc_p = 0.5
         rp, ox_p, oy_p = recorta(arr, px1 - px0, py1 - py0, anc_p)
         quadro.paste(Image.fromarray(np.ascontiguousarray(rp)), (px0, py0))
@@ -412,19 +664,20 @@ def main():
             quadro.paste(Image.fromarray(np.ascontiguousarray(re_)), (ex0, ey0))
 
         # --- caixa de jornal (capa grande no começo)
-        t_atual[0] = t
+        tr_ = t - T0                              # tempo desde que o react começou
+        t_atual[0] = tr_
         if tela == "horizontal":
-            peca = tarja.quadro(cfg.get("capa") or pergunta, t) if t < T_CAPA else \
-                faz_caixa(min(max((t - T_CAPA - 0.05) / 0.4, 0), 1))
+            peca = tarja.quadro(cfg.get("capa") or pergunta, tr_) if tr_ < T_CAPA else \
+                faz_caixa(min(max((tr_ - T_CAPA - 0.05) / 0.4, 0), 1))
             esc = 1.0
-        elif t < T_CAPA:
+        elif tr_ < T_CAPA:
             peca = caixa_capa
-            esc = 1.0
+            esc = 1.0 if T0 == 0 else fx.pop(tr_)
         else:
             peca = caixa_ok
-            esc = fx.pop(t - T_CAPA)
-            if t - T_CAPA < 0.6:
-                peca = faz_caixa(min(max((t - T_CAPA - 0.15) / 0.4, 0), 1))
+            esc = fx.pop(tr_ - T_CAPA)
+            if tr_ - T_CAPA < 0.6:
+                peca = faz_caixa(min(max((tr_ - T_CAPA - 0.15) / 0.4, 0), 1))
         ccx, ccy = L.centro_caixa(m, peca.height)
         caixa_box = fx.cola(quadro, peca, ccx, ccy, esc)
         if caixa_box:
@@ -444,11 +697,19 @@ def main():
         # --- efeitos do bloco em que você fala
         mostra_leg = True
         if b["tipo"] == "eu":
-            if k > 0 and blocos[k - 1]["tipo"] == "clipe" and k not in cartoes:
-                bx = fx.cola(quadro, pausa_img, max(px0, L.seguro[0]) + 10 + pausa_img.width // 2, livre_y0 + pausa_img.height // 2,
+            nota_vis = k in notas and tl >= it["nota"].get("em", t_rep + 0.5)
+            if k in pausas_img and k not in cartoes and not nota_vis:
+                pi_ = pausas_img[k]
+                bx = fx.cola(quadro, pi_, max(px0, L.seguro[0]) + 10 + pi_.width // 2, livre_y0 + pi_.height // 2,
                              fx.pop(tl))
                 if bx:
                     textos.append(("pausa", t, bx))
+            if rep_ and tl < t_rep:
+                x_r = max(px0, L.seguro[0]) + 10 + (pausas_img[k].width + 16 if k in pausas_img else 0)
+                bx = fx.cola(quadro, replay_img, x_r + replay_img.width // 2,
+                             livre_y0 + max(replay_img.height, 40) // 2 + 4, fx.pop(tl - 0.1))
+                if bx:
+                    textos.append(("replay", t, bx))
             if k in pontos:
                 p_img = pontos[k]
                 dir_lim = min(px1, L.seguro[2])
@@ -460,8 +721,11 @@ def main():
                     textos.append(("ponto", t, bx))
             def na_tela(fx_, fy_):
                 x, y = mapa_ponto(fx_, fy_, w0, h0, Wp, Hp, pcx, pcy)
-                z = 1 + 0.07 * fx.suave(tl / max(b["dur"], 0.1))      # mesmo zoom do congelado
-                return (x - Wp / 2) * z + Wp / 2 - ox_p + px0, (y - Hp * 0.45) * z + Hp * 0.45 - oy_p + py0
+                if congelou:
+                    z = 1 + 0.07 * fx.suave(tc_ / max(b["dur"] - t_rep, 0.1))      # mesmo zoom do congelado
+                    x, y = (x - Wp / 2) * z + Wp / 2, (y - Hp * 0.45) * z + Hp * 0.45
+                x, y = aplica_tf(x, y, tfs)                                     # zoom e foco por cima
+                return x - ox_p + px0, y - oy_p + py0
 
             for ri, rs in enumerate(it.get("risca", [])):
                 (a0, a1), (b0, b1) = rs[0], rs[1]
@@ -497,7 +761,50 @@ def main():
                     bx = fx.cola(quadro, c, (px0 + min(px1, L.seguro[2])) // 2 + dx, (livre_y0 + livre_y1) // 2 + dy, esc)
                     if bx and tl - tc > 0.2:
                         textos.append(("carimbo", t, bx))
-            if it.get("circulo") or (k > 0 and blocos[k - 1]["tipo"] == "clipe"):
+            if k in notas:
+                c = notas[k]
+                tn = it["nota"].get("em", t_rep + 0.5)
+                ate = it["nota"].get("ate", b["dur"] - 0.2)
+                if tn <= tl <= ate:
+                    alt_disp = fundo_livre - livre_y0 - 20
+                    e_ = min(1.0, alt_disp / c.height)
+                    sai = 1 - fx.suave((tl - (ate - 0.25)) / 0.25) if tl > ate - 0.25 else 1
+                    sobe = int(40 * (1 - fx.sai_rapido((tl - tn) / 0.3)))
+                    bx = fx.cola(quadro, c, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2,
+                                 fundo_livre - 50 - c.height * e_ / 2 + sobe, e_, sai)
+                    if bx:
+                        textos.append(("nota", t, bx))
+                    mostra_leg = False
+            if it.get("veredito"):
+                vd = it["veredito"]
+                tv = vd.get("em", max(b["dur"] - 2.6, 0.3))
+                if tl >= tv:
+                    md = fx.medidor(float(vd.get("nivel", 0.5)), (tl - tv) / 0.9, LARG_PECA,
+                                    rotulos=vd.get("rotulos") or ROT_MEDIDOR, titulo=vd.get("titulo") or TIT_MEDIDOR,
+                                    resumo=vd.get("texto") or resumo_selos(k))
+                    alt_disp = fundo_livre - livre_y0 - 20
+                    e_ = min(1.0, alt_disp / md.height)
+                    bx = fx.cola(quadro, md, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2,
+                                 livre_y0 + 10 + md.height * e_ / 2, e_ * fx.pop(tl - tv))
+                    if bx:
+                        textos.append(("veredito", t, bx))
+                    mostra_leg = False
+            if k in selos_img:
+                ts_ = it.get("selo_em", max(b["dur"] - 1.2, 0.4))
+                if tl >= ts_:
+                    sl = selos_img[k]
+                    if tela == "vertical":
+                        sx = min(ex1, L.seguro[2]) - 24 - sl.width // 2
+                        sy = max(ey0, L.seguro[1]) + 24 + sl.height // 2
+                    else:
+                        sx = min(px1, L.seguro[2]) - 24 - sl.width // 2
+                        if "cima-direita" in L.canto:
+                            sx = ex0 - 24 - sl.width // 2
+                        sy = livre_y0 + 80 + sl.height // 2
+                    bx = fx.cola(quadro, sl, sx, sy, fx.pop(tl - ts_) * (1 + 0.5 * (1 - fx.sai_rapido((tl - ts_) / 0.15))))
+                    if bx:
+                        textos.append(("selo", t, bx))
+            if it.get("circulo") or k in pausas_img:
                 dx, dy = fx.tremida(tl, 8, 0.25, k)
                 if dx or dy:
                     quadro = Image.fromarray(np.roll(np.asarray(quadro), (dy, dx), axis=(0, 1)))
@@ -508,7 +815,7 @@ def main():
             fx.cola(quadro, fr, (ex0 + ex1) // 2, (ey0 + ey1) // 2)
 
         # --- legenda
-        if mostra_leg and t >= T_CAPA * 0.6:
+        if mostra_leg and tr_ >= T_CAPA * 0.6:
             while idx_g < len(grupos) and grupos[idx_g][1][-1][1] < t - 0.05 and \
                     (idx_g + 1 < len(grupos) and grupos[idx_g + 1][1][0][0] <= t):
                 idx_g += 1
@@ -529,6 +836,8 @@ def main():
                         ly = int(L.H * 0.72)              # acima da tarja e da legenda gravada do original
                         lx, larg = (a0 + a1) // 2, min(a1 - a0 - 40, 1200)
                     img = fx.legenda(g, atual, larg, 86 if tela == "vertical" else 74, t - ts[atual][0])
+                    if img.width > larg:                 # palavra comprida: encolhe pra não sair da zona segura
+                        img = img.resize((larg, max(int(img.height * larg / img.width), 1)), Image.LANCZOS)
                     bx = fx.cola(quadro, img, lx, ly)
                     if bx:
                         textos.append(("legenda", t, bx))
@@ -536,6 +845,8 @@ def main():
         # --- loop: o fim emenda no 1º quadro
         if primeiro is None:
             primeiro = quadro.copy()
+        if capa_quadro is None:
+            capa_quadro = quadro.copy()            # capa = 1º quadro do react (com a caixa grande)
         if t > DUR_TOTAL - T_LOOP:
             k_ = fx.suave((t - (DUR_TOTAL - T_LOOP)) / T_LOOP)
             quadro = Image.blend(quadro, primeiro, k_)
@@ -544,7 +855,7 @@ def main():
     enc.wait()
 
     # ---------------- capa e thumb
-    salvas = [plataformas.limpa_imagem(c) for c in plataformas.salva_capa(primeiro, raiz, tela)]
+    salvas = [plataformas.limpa_imagem(c) for c in plataformas.salva_capa(capa_quadro, raiz, tela)]
     # ---------------- junta áudio de cada plataforma
     saidas = []
     for p in plataformas.lista(cfg):
@@ -558,7 +869,9 @@ def main():
 
     # ---------------- registro pro medir.py
     reg = {"tela": tela, "duracao": DUR_TOTAL,
-           "blocos": [{"tipo": b["tipo"], "t0": b["t0"], "dur": b["dur"]} for b in blocos],
+           "blocos": [{"tipo": b["tipo"], "t0": b["t0"], "dur": b["dur"], "por_cima": bool(b["item"].get("por_cima")),
+                       "funcao": b["item"].get("funcao", "")} for b in blocos],
+           "inicio_react": T0, "funcoes": funcoes, "checagens": checagens,
            "eventos": sorted(eventos), "seguro": L.seguro, "W": L.W, "H": L.H,
            "textos": [(k, round(t, 2), list(map(int, bx))) for k, t, bx in textos[::3]],
            "capa": cfg.get("capa", ""), "caixa": linhas_caixa, "plataformas": plataformas.lista(cfg),
