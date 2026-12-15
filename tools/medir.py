@@ -115,6 +115,69 @@ def main():
     elif reg.get("checagens"):
         r(OK, "fonte das checagens", f"{len(reg['checagens'])} com fonte")
 
+    # ---- feito pra comentar (o objetivo nº 1: o público se dividir e discutir nos comentários)
+    import re
+    from datetime import date
+    pergs = reg.get("perguntas", [])
+    eus = [b for b in reg["blocos"] if b["tipo"] == "eu"]
+    fim_pergunta = any(p["t"] >= d * 0.75 for p in pergs)
+    if not pergs:
+        r(FALHA, "pergunta pro público", "nenhuma pergunta aberta na tela. Feche com \"veredito\" (vira \"E VOCÊ?\" com dois lados) "
+          "ou \"pergunta\" no último comentário: quem decide é quem assiste")
+    elif not fim_pergunta:
+        r(AVISO, "pergunta pro público", "a pergunta aparece cedo. Deixe uma no fim também, que é quando a pessoa decide comentar")
+    else:
+        r(OK, "pergunta pro público", f"{len(pergs)} pergunta(s) aberta(s): " + "; ".join(" x ".join(p['lados']) for p in pergs))
+    if len(pergs) == 1 and d > 35:
+        r(AVISO, "pergunta no meio", "só uma pergunta. Ponha outra entre 30% e 70% do vídeo (\"pergunta\" num comentário do meio)")
+    if reg.get("vereditos_fechados"):
+        r(AVISO, "veredito fechado", "o veredito com ponteiro dá a resposta e encerra a discussão. Use o padrão aberto (sem \"modo\": \"fechado\")")
+    if not reg.get("comentario_fixado"):
+        r(AVISO, "comentário fixado", "falta \"comentario_fixado\": a primeira provocação que você fixa assim que posta")
+    isca = re.compile(r"\b(curt[ea]|curtir|d[aá] (o |um )?like|deixa (o |seu )?like|like|cora[cç][aã]o|compartilh[ae]) (se|pra|para quem)\b|"
+                      r"\b(sorteio|sortear|concorr|pr[eê]mio|ganh(a|ar|e) (um|uma|o|a)|giveaway|like if|like for|share if|comment to win)\b",
+                      re.I)
+    achou = [t for t in reg.get("textos_tela", []) if isca.search(t)]
+    if achou:
+        r(FALHA, "isca proibida", f"\"{achou[0][:60]}\": voto por curtida ou prêmio por comentário derruba o alcance "
+          "(TikTok tira do Para Você, YouTube trata como spam). Pergunte de verdade, sem troca")
+    else:
+        r(OK, "isca proibida", "nenhum \"curte se...\", sorteio ou prêmio por comentário")
+    esc = reg.get("escolha") or {}
+    if not esc:
+        r(FALHA, "escolha do original", "falta \"escolha\" no react.json (lados, viral, publicado, atemporal). "
+          "Só entra vídeo polêmico que divide o público em dois lados")
+    else:
+        lados = esc.get("lados") or []
+        if len(lados) < 2:
+            r(FALHA, "escolha do original", "escreva os dois lados que vão brigar nos comentários (\"lados\"). Vídeo morno não entra")
+        else:
+            r(OK, "escolha do original", f"divide em: {lados[0]} x {lados[1]}" + (f" ({esc['viral']})" if esc.get("viral") else ""))
+        if not esc.get("modelo"):
+            r(AVISO, "modelo do perfil", "falta \"escolha.modelo\": qual vídeo que já viralizou no seu perfil este repete "
+              "(tema, briga, gancho, duração). Perfil novo: diga que usou os virais de fora")
+        else:
+            r(OK, "modelo do perfil", str(esc["modelo"])[:80])
+        if esc.get("datado"):
+            r(FALHA, "assunto vivo", f"marcado como datado ({esc['datado']}): assunto que já passou não entra")
+        pub = esc.get("publicado")
+        if pub:
+            try:
+                dias = (date.today() - date.fromisoformat(str(pub)[:10])).days
+            except ValueError:
+                dias = None
+            if dias is None:
+                r(AVISO, "assunto vivo", f"data \"{pub}\" ilegível (use AAAA-MM-DD)")
+            elif dias > 365 and not esc.get("atemporal"):
+                r(FALHA, "assunto vivo", f"original de {dias // 30} meses atrás e não marcado como atemporal. "
+                  "Só entra se o tema ainda é discutido hoje e nada na tela entrega a data")
+            elif dias > 120 and not esc.get("atemporal"):
+                r(AVISO, "assunto vivo", f"original de {dias // 30} meses: confira se o assunto ainda rende hoje")
+            else:
+                r(OK, "assunto vivo", f"{dias} dias" + (" (atemporal)" if esc.get("atemporal") else ""))
+        else:
+            r(AVISO, "assunto vivo", "falta \"publicado\" (data do original). Sem data não dá pra saber se parece velho")
+
     # ---- ritmo: eventos visuais
     ev = [t for t, k in reg["eventos"] if k != "legenda"]
     pior = 99

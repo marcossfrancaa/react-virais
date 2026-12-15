@@ -23,7 +23,8 @@ na dúvida, vira pergunta, não afirmação.
 | `contraponto` | o outro lado, com respeito | "Quem discorda vai dizer que..." |
 | `pergunta` | a pergunta que divide os comentários | "E se fosse com você, faria igual?" |
 | `previsao` | o que vai acontecer depois | "Daqui a uma semana isso vai..." |
-| `veredito` | o fechamento com o placar | "Placar: meia-verdade e um exagero." |
+| `veredito` | o placar, sem fechar a questão | "Placar: meia-verdade e um exagero. Mas quem decide é você." |
+| `provoca` | a última fala: pergunta curta pra quem assiste, que se responde com um lado | "Você perdoaria ou ia embora?" |
 
 Regras:
 - No mínimo 3 funções diferentes por vídeo (o `medir.py` avisa).
@@ -31,7 +32,9 @@ Regras:
 - Nunca só "olha isso", "nossa", "que absurdo": isso não acrescenta nada e conta como conteúdo reutilizado.
 - Fala com fato na tela → `nota` ou `cartao` com `fonte`.
 - Marque o `selo` de cada fala honestamente: o placar no fim só convence se for justo.
-- A última fala termina com pergunta ou veredito, nunca com "é isso".
+- A última fala termina com uma pergunta pra quem assiste, que se responde escolhendo um lado; nunca com "é isso" nem
+  com a resposta fechada. Tome posição no meio, mas deixe uma ponta que dá pra ler dos dois jeitos
+  (`referencias/comentarios.md`).
 
 ## 3. Gravação
 `python tools/roteiro.py projetos/<nome>` mostra as falas na ordem com o tempo de cada uma.

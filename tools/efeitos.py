@@ -537,3 +537,54 @@ def medidor(nivel, prog, largura, rotulos=("VERDADE", "MEIA", "EXAGERO", "FALSO"
         rw = _tam_texto(d, resumo, fs)[0]
         d.text(((largura - rw) // 2, y + barra_h + int(fr.size * 2.4)), resumo, font=fs, fill=(70, 70, 70))
     return img
+
+
+AZUL = (30, 110, 230)
+
+
+def placar_aberto(pergunta, lados, prog, largura, titulo="E VOCÊ?", chamada="RESPONDE NOS COMENTÁRIOS", t=0.0):
+    """Pergunta aberta pro público: a pergunta grande e dois lados (A x B) que piscam um de cada vez.
+    Não tem ponteiro nem resposta: quem decide é quem assiste, e a discussão vai pros comentários."""
+    pad = int(largura * 0.05)
+    lados = [str(x).upper() for x in (list(lados) + ["SIM", "NÃO"])[:2]]
+    ft, fc = fonte(int(largura * 0.045)), fonte(int(largura * 0.034))
+    linhas = quebra(pergunta.upper(), 20) if pergunta else []
+    fp = ajusta_fonte(linhas, largura - 2 * pad, int(largura * 0.085), 34) if linhas else ft
+    fl = ajusta_fonte(lados, (largura - 3 * pad) // 2 - 30, int(largura * 0.07), 30)
+    lin_h = int(fp.size * 1.15)
+    caixa_h = int(fl.size * 2.0)
+    h = pad + int(ft.size * 1.6) + lin_h * len(linhas) + 18 + caixa_h + int(fc.size * 2.2) + pad // 2
+    img = Image.new("RGBA", (largura, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, largura - 1, h - 1], radius=26, fill=BRANCO + (248,))
+    tw = _tam_texto(d, titulo, ft)[0]
+    d.rounded_rectangle([(largura - tw) // 2 - 16, pad - 14, (largura + tw) // 2 + 16, pad + ft.size + 2],
+                        radius=12, fill=AMARELO)
+    d.text(((largura - tw) // 2, pad - 10), titulo, font=ft, fill=PRETO)
+    y = pad + int(ft.size * 1.6)
+    for ln in linhas:
+        lw = _tam_texto(d, ln, fp)[0]
+        d.text(((largura - lw) // 2, y), ln, font=fp, fill=PRETO)
+        y += lin_h
+    y += 18
+    meio = largura // 2
+    cw = (largura - 3 * pad) // 2
+    vez = int(t / 0.5) % 2                    # pisca um lado de cada vez: nenhum ganha
+    entra = sai_rapido(prog)
+    for i, (lado, cor) in enumerate(zip(lados, (AZUL, VERMELHO))):
+        x0 = pad if i == 0 else meio + pad // 2
+        desl = int((1 - entra) * (-60 if i == 0 else 60))
+        forte = 1.0 if vez == i else 0.78
+        c = tuple(int(v * forte + 255 * (1 - forte) * 0.25) for v in cor)
+        d.rounded_rectangle([x0 + desl, y, x0 + cw + desl, y + caixa_h], radius=18, fill=c)
+        lw, lh, _, oy = _tam_texto(d, lado, fl)
+        d.text((x0 + desl + (cw - lw) // 2, y + (caixa_h - lh) // 2 - oy), lado, font=fl, fill=BRANCO)
+    r = int(caixa_h * 0.32)
+    d.ellipse([meio - r, y + caixa_h // 2 - r, meio + r, y + caixa_h // 2 + r], fill=PRETO)
+    vs = "x"
+    vw, vh, _, oy = _tam_texto(d, vs, ft)
+    d.text((meio - vw // 2, y + caixa_h // 2 - vh // 2 - oy), vs, font=ft, fill=BRANCO)
+    y += caixa_h + int(fc.size * 0.6)
+    cw2 = _tam_texto(d, chamada, fc)[0]
+    d.text(((largura - cw2) // 2, y), chamada, font=fc, fill=(70, 70, 70))
+    return img

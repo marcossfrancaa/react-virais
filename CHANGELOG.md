@@ -1,5 +1,16 @@
 # Mudanças
 
+## 2026.12.15.5
+O objetivo nº 1 do react passa a ser o público se dividir e discutir nos comentários (`referencias/comentarios.md`).
+- **Virais do próprio perfil (passo 00):** antes de montar, lê os vídeos do perfil no TikTok e no YouTube, separa os virais (3x a mediana) dos fracos e repete a receita dos virais. `escolha.modelo` diz qual está sendo repetido.
+- **Escolha do original:** só vídeo polêmico e viral, que divide em dois lados, com tema atemporal ou recente. Nova chave `escolha` (lados, viral, publicado, atemporal, datado); o medir.py reprova sem os dois lados, com assunto datado ou original de mais de 12 meses que não é atemporal.
+- **Veredito aberto por padrão:** vira a placa "E VOCÊ?" com a pergunta e dois lados que piscam, sem resposta. A régua com ponteiro só com `"modo": "fechado"` (o medir.py avisa que fecha a discussão).
+- **Pergunta no meio:** nova chave `pergunta` num comentário, a mesma placa entre 30% e 70% do vídeo.
+- **Última fala que provoca:** função `provoca`; o roteiro.py avisa quando a última fala não tem pergunta.
+- **Comentário fixado:** nova chave `comentario_fixado`, impressa no roteiro.py.
+- **Isca proibida:** o medir.py reprova voto por curtida ("curte se...") e prêmio ou sorteio por interação.
+- Selo da pausa some enquanto a placa da pergunta aparece.
+
 ## 2026.12.15.4
 Correções achadas num react real gravado com a 2026.12.15.3 (original de podcast deitado, com legenda gravada):
 - **Abertura com original deitado:** aparecia como uma faixa pequena no meio da tela escura. Agora aproxima (`abertura_zoom`, padrão 1.6) e corta as laterais em volta do rosto.

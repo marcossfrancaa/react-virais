@@ -102,7 +102,14 @@
         "texto": "Na Bíblia o dízimo aparece como oferta do povo, não como multa.",
         "fonte": "Malaquias 3:10"
       },
-      "selo": "FATO"
+      "selo": "FATO",
+      "pergunta": {
+        "texto": "Igreja pode cobrar o dízimo?",
+        "lados": [
+          "PODE",
+          "NÃO PODE"
+        ]
+      }
     },
     {
       "clipe": [
@@ -118,9 +125,13 @@
       "punch": [
         1.2
       ],
-      "funcao": "pergunta",
+      "funcao": "provoca",
       "veredito": {
-        "nivel": 0.4
+        "pergunta": "Dar 10% é obrigação ou escolha?",
+        "lados": [
+          "OBRIGAÇÃO",
+          "ESCOLHA"
+        ]
       }
     }
   ],
@@ -129,5 +140,16 @@
       24.0,
       26.5
     ]
-  ]
+  ],
+  "escolha": {
+    "lados": [
+      "É obrigação",
+      "É escolha"
+    ],
+    "viral": "1,2 mi de views, 9 mil comentários brigando",
+    "publicado": "2026-11-20",
+    "atemporal": true,
+    "modelo": "o react mais visto do perfil: mesma briga (obrigação x escolha), gancho de 2 s e pergunta no fim"
+  },
+  "comentario_fixado": "Quem dá 10% por medo e não por fé tá devolvendo ou tá pagando? Conta aqui embaixo."
 }

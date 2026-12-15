@@ -38,7 +38,22 @@ Toda montagem segue:
 3. Se não mandar a gravação, monte o roteiro e entregue o texto pra ele gravar; não invente a voz dele.
 
 ## 3. Passo a passo
-0. **Pesquisa antes de montar (todo vídeo):** veja `referencias/pesquisa-outliers.md`. Ache 3 a 5 reacts que bombaram no subnicho do canal nos últimos 3 meses, **só de quem reage sem ser famoso** (react de famoso viraliza pela pessoa, não pelo tema), e confira que o vídeo original escolhido também chama atenção sozinho. Leia a transcrição do melhor (vidIQ ou "Mostrar transcrição" no YouTube) pra ver em que segundo quem reage entra e quanto tempo o original corre sem pausa. Copie esse **ritmo**, nunca as falas.
+**Objetivo nº 1 de todo react: o público se dividir em dois lados e discutir nos comentários** (`referencias/comentarios.md`).
+Vídeo morno, que todo mundo concorda, não entra. Vídeo que parece velho também não.
+
+00. **Os virais do próprio perfil (antes de tudo):** quem usa a skill informa o perfil do TikTok e o canal do YouTube.
+   Liste os últimos 30 a 50 vídeos de cada um com views e comentários (vidIQ: vídeos do perfil do TikTok e do canal;
+   ou `python tools/metricas.py --canal`; ou prints/CSV que a pessoa mandar). **Viral** = 3 vezes ou mais a mediana de
+   views do perfil; **fraco** = abaixo da mediana. Compare os virais com os fracos em: tema, os dois lados da briga,
+   gancho do 1º segundo, duração, onde entra a pergunta, e comentários por mil views. O que se repete nos virais é a
+   receita: anote em `aprendizados/virais-<perfil>.md` e o próximo react repete essa estrutura com outro original
+   (o que viralizou num lugar costuma viralizar no outro). Diga em `escolha.modelo` qual viral do perfil está sendo
+   repetido; o `medir.py` avisa sem. Perfil novo, sem viral ainda: use os virais de fora (passo 0.1) e diga isso.
+0. **Escolha do original:** só vídeo polêmico e viral, que divide o público em dois lados, com tema
+   atemporal ou recente; nada datado (campanha que já passou, polêmica que esfriou). Preencha `escolha` no `react.json`
+   (lados, viral, publicado, atemporal): o `medir.py` reprova sem os dois lados, com `datado` ou com original de mais
+   de 12 meses que não é atemporal. Detalhes na seção 1 de `referencias/comentarios.md`.
+0.1. **Pesquisa antes de montar (todo vídeo):** veja `referencias/pesquisa-outliers.md`. Ache 3 a 5 reacts que bombaram no subnicho do canal nos últimos 3 meses, **só de quem reage sem ser famoso** (react de famoso viraliza pela pessoa, não pelo tema), e confira que o vídeo original escolhido também chama atenção sozinho. Leia a transcrição do melhor (vidIQ ou "Mostrar transcrição" no YouTube) pra ver em que segundo quem reage entra e quanto tempo o original corre sem pausa. Copie esse **ritmo**, nunca as falas.
 0.5. **Dossiê e falas antes de gravar (todo vídeo):** siga `referencias/falas-inteligentes.md`. Pesquise quem é a pessoa,
    o contexto, o que foi cortado, o que os comentários discutem e os dados oficiais. Anote cada fato com fonte e data em
    `dossie.md` (modelo em `exemplo/dossie.md`). Escreva as falas no `texto` de cada bloco `eu`, cada uma com uma `funcao`
@@ -141,9 +156,18 @@ Toda montagem segue:
   `medir.py` reprova.** Nenhuma marca de rede social no desenho.
 - `selo`: FATO, MEIA-VERDADE, OPINIÃO, EXAGERO ou FALSO (ou TRUE, HALF-TRUE, OPINION, EXAGGERATED, FALSE). Aparece
   no canto da sua tela perto do fim da fala (`selo_em` muda) e soma no placar.
-- `veredito: {nivel, texto, em}`: régua VERDADE → FALSO com o ponteiro andando até `nivel` (0 a 1); embaixo, o placar
-  dos selos (ou o `texto`). Use na última fala.
-- `funcao` de cada fala: `contexto`, `concordo_viro`, `dado`, `contraponto`, `pergunta`, `previsao`, `veredito`.
+- `veredito` fechado (`"modo": "fechado"`, `nivel`, `texto`, `em`): régua VERDADE → FALSO com o ponteiro andando até
+  `nivel` (0 a 1) e o placar dos selos embaixo. Só se o dono pedir: dá a resposta e mata o comentário.
+- `veredito` **abre por padrão**: vira a placa "E VOCÊ?" com a pergunta e dois lados que piscam (`{"pergunta": "...",
+  "lados": ["OBRIGAÇÃO", "ESCOLHA"]}`; sem `lados`, usa os dois primeiros selos ou CONCORDO x DISCORDO). Não dá
+  resposta: quem decide é quem assiste. A régua com ponteiro só com `"modo": "fechado"` (o `medir.py` avisa que fecha a discussão).
+- `pergunta` (num bloco `eu`): a mesma placa no meio do vídeo (`{"texto": "...", "lados": [...], "em": s, "ate": s}`).
+  O `medir.py` reprova vídeo sem pergunta aberta e avisa sem uma no fim ou sem uma no meio (vídeo de mais de 35 s).
+- `escolha: {lados, viral, publicado, atemporal, datado}`: por que esse original (seção 3, passo 0).
+- `comentario_fixado`: a primeira provocação, pra fixar assim que postar (o `roteiro.py` imprime; o `medir.py` avisa sem).
+- Nenhum texto pode ter voto por curtida ("curte se...") nem prêmio por comentário: o `medir.py` reprova (isca proibida).
+- `funcao` de cada fala: `contexto`, `concordo_viro`, `dado`, `contraponto`, `pergunta`, `previsao`, `veredito`,
+  `provoca` (a última: pergunta curta pra quem assiste, que se responde com um lado).
   Com 3 falas ou mais, o `medir.py` avisa se tiver menos de 3 funções diferentes.
 - Fala com `nota`, `cartao` ou `veredito` deixa a sua tela um pouco menor pra caber o cartão sem tampar o seu rosto.
 
@@ -207,11 +231,11 @@ Varie: não use o mesmo efeito em todos os blocos nem a mesma ordem em todo víd
   Até ~60 letras.
 - O nicho que funciona sai das métricas do próprio canal (`aprendizados/`), não de palpite.
 - `python tools/seo.py` ajuda com palavras-chave (ver `referencias/postagem-seo.md`).
-- Entrega: título + até 5 hashtags **num único bloco de código** (no YouTube: 1 ou 2 fixas do nicho + 1 que muda a cada vídeo; descrição com CTA de inscrição e link da playlist). Hashtags específicas do formato (nada de #shorts, #funny, #viral); título = gancho + o termo que as pessoas buscam; tags só do que está no vídeo. Nunca "comenta aí", "sim ou não", nem pedir like.
+- Entrega: título + até 5 hashtags **num único bloco de código** (no YouTube: 1 ou 2 fixas do nicho + 1 que muda a cada vídeo; descrição com CTA de inscrição e link da playlist). Hashtags específicas do formato (nada de #shorts, #funny, #viral); título = gancho + o termo que as pessoas buscam; tags só do que está no vídeo. Nunca pedir like nem "comenta aí" solto: a pergunta tem que ser de verdade e dividir em dois lados (nunca voto por curtida nem prêmio, `referencias/comentarios.md`).
 - Pergunta "conteúdo alterado ou sintético": **Não** por padrão. **Sim** só quando o vídeo parece real: voz clonada de pessoa real, cena ou avatar realista, ou pessoa real dizendo ou fazendo o que não disse nem fez. Sua gravação de verdade e o trecho original sem alteração são Não. É o critério do YouTube. Diga na entrega qual dos dois marcar.
 - **Sempre o arquivo master** (regra de monetização): suba o vídeo do `render/` como saiu, 1080x1920 em pé ou 1920x1080 deitado, a 60 quadros por segundo. Nunca suba versão comprimida, reduzida ou convertida pra caber em limite de envio de alguma ferramenta. Antes de postar, rode `python tools/confere_envio.py <arquivo>` (confere com ffprobe resolução, quadros e metadados) e só suba com "PODE POSTAR". Se a ferramenta de envio não aceitar o master, pare e diga: quem escolhe o arquivo é a pessoa.
 - No YouTube, visibilidade **Pública** (nunca "Não listado": não entra no feed e não viraliza).
-- **Depois de postar**: entregue o primeiro comentário pronto (a pergunta polêmica do vídeo, no idioma do canal, diferente a cada vídeo) num bloco só, e o checklist pro dono fazer: comentar com a conta do canal, fixar o comentário, curtir o comentário, curtir o vídeo, pôr o vídeo na playlist do tema (a skill diz qual, ou entrega nome e descrição de uma nova se o tema não tiver) e responder os primeiros comentários (`referencias/postagem-seo.md`, seção 9).
+- **Depois de postar**: entregue o primeiro comentário pronto (o `comentario_fixado`: a provocação mais afiada que a do vídeo, no idioma do canal, diferente a cada vídeo) num bloco só, e o checklist pro dono fazer: comentar com a conta do canal, fixar o comentário, curtir o comentário, curtir o vídeo, pôr o vídeo na playlist do tema (a skill diz qual, ou entrega nome e descrição de uma nova se o tema não tiver) e responder os primeiros comentários (`referencias/postagem-seo.md`, seção 9).
 - Canal novo ou mudando de nicho: primeiro escolha e valide o **subnicho** (seção 0 de `referencias/canal-youtube.md`); depois siga a **revisão do canal** no fim de `referencias/canal-youtube.md` e entregue o que falta pronto pra copiar, dizendo onde colar. Arte do canal no mesmo estilo dos vídeos, capa com título e personagens só na faixa central, e-mail só de parcerias, palavras-chave do autocompletar do YouTube, "Desativar anúncios com base em interesses" desmarcado, dublagem automática ligada.
 
 ## 8. Volume

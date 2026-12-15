@@ -33,6 +33,9 @@ T_REBOBINA = 0.62     # abertura: fita voltando até o começo do react
 PAUSAS = {"pt": ["PAUSEI", "PERAÍ", "VOLTA ISSO", "ESPERA AÍ", "OPA"],
           "es": ["PAUSA", "ESPERA", "REGRESA ESO", "UN MOMENTO"],
           "en": ["PAUSE", "WAIT", "RUN IT BACK", "HOLD ON"]}
+PERGUNTA_TIT = {"pt": "E VOCÊ?", "es": "¿Y TÚ?", "en": "WHAT DO YOU THINK?"}
+PERGUNTA_CHAMADA = {"pt": "RESPONDE NOS COMENTÁRIOS", "es": "RESPONDE EN LOS COMENTARIOS", "en": "TELL ME IN THE COMMENTS"}
+LADOS_PADRAO = {"pt": ("CONCORDO", "DISCORDO"), "es": ("DE ACUERDO", "EN CONTRA"), "en": ("AGREE", "DISAGREE")}
 NOTA_TITULO = {"pt": "CONTEXTO QUE FALTOU", "es": "CONTEXTO QUE FALTÓ", "en": "MISSING CONTEXT"}
 
 
@@ -226,6 +229,20 @@ def recorta(arr, w, h, ancora_y=0.5):
 
 
 # ------------------------------------------------------------------ principal
+def textos_tela(cfg):
+    """Tudo que vai escrito ou falado (capa, caixa, falas, perguntas), pro medir.py procurar isca proibida."""
+    out = [cfg.get("capa", ""), " ".join(cfg.get("caixa", [])), cfg.get("comentario_fixado", ""), cfg.get("titulo", "")]
+    for it in cfg.get("roteiro", []):
+        out.append(it.get("texto", ""))
+        for c in ("pergunta", "veredito"):
+            v = it.get(c)
+            if isinstance(v, dict):
+                out += [v.get("texto", ""), v.get("pergunta", "")]
+            elif isinstance(v, str):
+                out.append(v)
+    return [x for x in out if x]
+
+
 def aviso_tapada(ts):
     """Avisa quando sua legenda some atrás de um cartão por mais de 3 s seguidos (sem espaço pra desviar)."""
     if not ts:
@@ -392,6 +409,26 @@ def main():
                    "en": ("TRUE", "HALF", "EXAGGERATED", "FALSE")}.get(idioma, ("TRUE", "HALF", "EXAGGERATED", "FALSE"))
     TIT_MEDIDOR = {"pt": "VEREDITO", "es": "VEREDICTO"}.get(idioma, "VERDICT")
 
+    def pergunta_de(it):
+        """Pergunta aberta do bloco: a chave "pergunta", ou o "veredito" no modo aberto (o padrão).
+        O veredito fechado (régua com ponteiro) encerra a discussão, então só sai com "modo": "fechado"."""
+        pg = it.get("pergunta")
+        vd = it.get("veredito")
+        if not pg and vd and vd.get("modo", "aberto") != "fechado":
+            pg = {"texto": vd.get("pergunta") or vd.get("texto", ""), "lados": vd.get("lados"), "em": vd.get("em"),
+                  "titulo": vd.get("titulo")}
+        if isinstance(pg, str):
+            pg = {"texto": pg}
+        if not pg:
+            return None
+        if not pg.get("lados"):
+            sl = []
+            for _, s_ in selos_ate:
+                if s_ not in sl:
+                    sl.append(s_)
+            pg["lados"] = sl[:2] if len(sl) >= 2 else LADOS_PADRAO.get(idioma, LADOS_PADRAO["en"])
+        return pg
+
     def info_eu(b):
         """Tempos do bloco em que você fala: replay em câmera lenta, foco, por cima."""
         it = b["item"]
@@ -403,6 +440,7 @@ def main():
     # ---------------- sons (t, nome) e eventos (pro medir.py)
     sfx, eventos = [(T0 + T_CAPA, "pop")], [(T0, "capa"), (T0 + T_CAPA, "caixa")]
     funcoes, checagens = [], []
+    perguntas, vereditos_fechados = [], []
     for k, b in enumerate(blocos):
         it, t0 = b["item"], b["t0"]
         if b["tipo"] == "abertura":
@@ -439,10 +477,18 @@ def main():
                 ts_ = t0 + it.get("selo_em", max(b["dur"] - 1.2, 0.4))
                 sfx.append((ts_, "pop"))
                 eventos.append((ts_, "selo"))
-            if it.get("veredito"):
+            pg = pergunta_de(it)
+            if pg:
+                tq = t0 + (pg.get("em") if pg.get("em") is not None else max(b["dur"] - 3.0, 0.3))
+                sfx += [(max(tq - 0.4, t0), "subida"), (tq + 0.1, "pop")]
+                eventos.append((tq, "pergunta"))
+                perguntas.append({"t": round(tq, 2), "texto": pg.get("texto", ""), "lados": list(pg["lados"]),
+                                  "veredito": bool(it.get("veredito"))})
+            elif it.get("veredito"):
                 tv = t0 + it["veredito"].get("em", max(b["dur"] - 2.6, 0.3))
                 sfx += [(max(tv - 0.6, t0), "subida"), (tv + 0.8, "boom")]
                 eventos.append((tv, "veredito"))
+                vereditos_fechados.append(round(tv, 2))
             if it.get("cartao"):
                 checagens.append({"tipo": "cartao", "t": round(t0, 2), "fonte": bool(it["cartao"].get("fonte"))})
             for ri, _ in enumerate(it.get("risca", [])):
@@ -735,6 +781,9 @@ def main():
         cards_bx = []                      # cartões na tela: a legenda desvia deles em vez de sumir
         if b["tipo"] == "eu":
             nota_vis = k in notas and tl >= it["nota"].get("em", t_rep + 0.5)
+            pg_ = pergunta_de(it)
+            if pg_:                            # a placa da pergunta ocupa o mesmo lugar do selo da pausa
+                nota_vis = nota_vis or tl >= (pg_.get("em") if pg_.get("em") is not None else max(b["dur"] - 3.0, 0.3)) - 0.1
             if k in pausas_img and k not in cartoes and not nota_vis:
                 pi_ = pausas_img[k]
                 bx = fx.cola(quadro, pi_, max(px0, L.seguro[0]) + 10 + pi_.width // 2, livre_y0 + pi_.height // 2,
@@ -812,7 +861,23 @@ def main():
                     if bx:
                         textos.append(("nota", t, bx))
                         cards_bx.append(bx)
-            if it.get("veredito"):
+            pg = pergunta_de(it)
+            if pg:
+                tq = pg.get("em") if pg.get("em") is not None else max(b["dur"] - 3.0, 0.3)
+                ate_q = pg.get("ate", b["dur"] + 1)
+                if tq <= tl <= ate_q:
+                    pa = fx.placar_aberto(pg.get("texto", ""), pg["lados"], (tl - tq) / 0.45, LARG_PECA,
+                                          titulo=pg.get("titulo") or PERGUNTA_TIT.get(idioma, PERGUNTA_TIT["en"]),
+                                          chamada=pg.get("chamada") or PERGUNTA_CHAMADA.get(idioma, PERGUNTA_CHAMADA["en"]),
+                                          t=tl - tq)
+                    alt_disp = fundo_livre - livre_y0 - 20
+                    e_ = min(1.0, alt_disp / pa.height)
+                    bx = fx.cola(quadro, pa, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2,
+                                 livre_y0 + 10 + pa.height * e_ / 2, e_ * fx.pop(tl - tq))
+                    if bx:
+                        textos.append(("pergunta", t, bx))
+                        cards_bx.append(bx)
+            elif it.get("veredito"):
                 vd = it["veredito"]
                 tv = vd.get("em", max(b["dur"] - 2.6, 0.3))
                 if tl >= tv:
@@ -933,6 +998,8 @@ def main():
            "blocos": [{"tipo": b["tipo"], "t0": b["t0"], "dur": b["dur"], "por_cima": bool(b["item"].get("por_cima")),
                        "funcao": b["item"].get("funcao", "")} for b in blocos],
            "inicio_react": T0, "avisos": avisos + aviso_tapada(leg_tapada), "funcoes": funcoes, "checagens": checagens,
+           "perguntas": perguntas, "vereditos_fechados": vereditos_fechados,
+           "textos_tela": textos_tela(cfg), "comentario_fixado": cfg.get("comentario_fixado", ""), "escolha": cfg.get("escolha"),
            "eventos": sorted(eventos), "seguro": L.seguro, "W": L.W, "H": L.H,
            "textos": [(k, round(t, 2), list(map(int, bx))) for k, t, bx in textos[::3]],
            "capa": cfg.get("capa", ""), "caixa": linhas_caixa, "plataformas": plataformas.lista(cfg),
