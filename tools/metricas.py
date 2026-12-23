@@ -164,6 +164,23 @@ def do_csv(caminho):
             ("retencao_ratio" if pos_pct else "retencao"): pontos}
 
 
+
+def ponto_convite(ret, avd, dur):
+    """Onde pôr o convite de inscrição: um pouco antes da duração média, num trecho da curva sem queda
+    (enquanto a maior parte do público ainda está assistindo). Veja referencias/cta-inscricao.md."""
+    if not avd or not dur:
+        return None
+    alvo = 0.9 * avd
+    trechos = []
+    for (t0, r0), (t1, r1) in zip(ret, ret[1:]):
+        if t1 > t0 and 0.15 * dur <= t0 <= avd:
+            trechos.append(((r0 - r1) / (t1 - t0), t0))
+    if trechos:
+        vel = sorted(v for v, _ in trechos)
+        calmo = [t for v, t in trechos if v <= vel[len(vel) // 2]] or [t for _, t in trechos]
+        return min(calmo, key=lambda t: abs(t - alvo))
+    return max(0.15 * dur, alvo)
+
 def analisa(m, nicho, projeto=None):
     reg = {}
     if projeto and os.path.exists(os.path.join(projeto, "render", "eventos.json")):
@@ -203,10 +220,17 @@ def analisa(m, nicho, projeto=None):
             regras.append(f"meio ({t0:.0f}s): mais coisa acontecendo (zoom, círculo, corte) ou encurtar")
     avd = m.get("duracao_media_s")
     pct = m.get("duracao_media_pct") or (avd / dur * 100 if avd else None)
+    avd = avd or (pct * dur / 100 if pct else None)
     if pct and pct >= 95:
         regras.append(f"duração média {pct:.0f}%: estrutura funcionando, manter e testar só o gancho")
     elif pct and pct < 70:
         regras.append(f"duração média {pct:.0f}%: a pessoa sai antes do fim; cortar a parte onde a curva cai e trocar por algo mais forte ")
+    pc = ponto_convite(ret, avd, dur)
+    if pc is not None:
+        if pct and pct >= 90:
+            regras.append(f"convite de inscrição: a média ({pct:.0f}%) chega perto do fim, então o convite do fim já está no pico; mantenha, com promessa do que vem")
+        else:
+            regras.append(f"convite de inscrição por volta de {pc:.0f} s (antes da duração média de {avd or pct * dur / 100:.0f} s, num trecho sem queda), dizendo o que a pessoa ganha nos próximos vídeos")
     sw = m.get("assistiram_pct")
     if sw is not None and sw < 70:
         regras.append(f"só {sw:.0f}% assistiram (o resto deslizou): trocar o primeiro quadro e a primeira frase")

@@ -30,7 +30,7 @@ Nunca use nome de pessoa real como exemplo na skill, nos exemplos ou no GitHub.
   dono pedir.
 - **Opinião forte + uma ponta solta.** Você toma posição, mas deixa um ponto que pode ser lido dos dois jeitos. Quem
   discorda corre pros comentários pra te corrigir; quem concorda corre pra defender.
-- **Pergunta no meio também** (`pergunta` num comentário entre 30% e 70% do vídeo): a pessoa já começa a pensar na
+- **Pergunta no meio também** (`pergunta` num comentário entre 30% e 70% do vídeo; com métricas, um pouco antes da duração média do perfil, num trecho sem queda: veja `cta-inscricao.md`): a pessoa já começa a pensar na
   resposta antes do fim.
 - **Última fala termina em pergunta pra quem assiste** (`funcao: "provoca"`), em uma frase curta que se responde com
   um lado: "Você daria outra chance ou ia embora?".

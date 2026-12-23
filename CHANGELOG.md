@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2026.12.22.1
+- **Pergunta do meio e convite no ponto certo** (novo `referencias/cta-inscricao.md`): com métricas, a pergunta do meio (e um convite pra seguir, se houver) entra um pouco antes da duração média do perfil, num trecho sem queda. Convite sempre prometendo o que vem, nunca "ajuda o canal".
+- `medir.py`: aviso novo "convite com promessa".
+- `metricas.py`: sugere o segundo do convite a partir da duração média e da curva.
+
 ## 2026.12.15.6
 Correção achada num react real: os cartões (nota de contexto, dado, veredito) desciam até y 1555, embaixo da descrição do TikTok.
 - **Zona segura igual às outras skills:** em pé, texto só entre x 120 e 900 e y 240 e 1420 (antes ia até 1570). O medir.py confere com a zona nova.

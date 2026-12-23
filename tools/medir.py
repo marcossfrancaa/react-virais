@@ -143,6 +143,16 @@ def main():
           "(TikTok tira do Para Você, YouTube trata como spam). Pergunte de verdade, sem troca")
     else:
         r(OK, "isca proibida", "nenhum \"curte se...\", sorteio ou prêmio por comentário")
+    # convite de inscrição: promete o que vem, nunca pede ajuda (referencias/cta-inscricao.md)
+    mendiga = re.compile(r"\b(ajud[ae]r? o canal|apoi[ae]r? o canal|ajuda a gente|help (the|my|our) channel|"
+                         r"support (the|my|our) channel|help (us|me) grow|ayuda al canal|apoya (el|al) canal)\b", re.I)
+    falas_eu = [b.get("texto", "") for b in reg["blocos"] if b["tipo"] == "eu"]
+    ajuda = [t for t in reg.get("textos_tela", []) + falas_eu if t and mendiga.search(t)]
+    if ajuda:
+        r(AVISO, "convite com promessa", f"\"{ajuda[0][:60]}\": pede ajuda em vez de prometer. Diga o que a pessoa "
+          "ganha seguindo (o próximo react do assunto, toda semana um caso novo...)")
+    else:
+        r(OK, "convite com promessa", "nenhum \"ajuda o canal\"")
     esc = reg.get("escolha") or {}
     if not esc:
         r(FALHA, "escolha do original", "falta \"escolha\" no react.json (lados, viral, publicado, atemporal). "

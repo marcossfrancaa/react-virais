@@ -253,6 +253,7 @@ Kwai -11 LUFS, pico -1). Está em `tools/plataformas.py`.
 Só tire conclusão de vídeo com 48 h ou mais. `python tools/metricas.py --canal --nicho fé`
 (painel dos vídeos com 48 h+), ou por vídeo `python tools/metricas.py --csv retencao.csv --projeto projetos/<nome>`. Leia `referencias/metricas.md` e o que já foi aprendido em `aprendizados/`.
 O que medir: % que continuou assistindo (meta 70%+), visualizações do feed, inscritos ganhos.
+**Duração média do perfil decide onde entra a pergunta do meio** (e um convite pra seguir, se houver): um pouco antes da duração média, num trecho em que a curva está reta, logo depois de uma cena forte; o `metricas.py` sugere o segundo. Convite pra seguir sempre prometendo o que vem (o próximo react do assunto), nunca "ajuda o canal". Veja `referencias/cta-inscricao.md`.
 **Quando um react pega, siga a onda:** os próximos 3 a 5 no mesmo assunto (outro vídeo original, outra opinião), enquanto ele ainda sobe; um vídeo que pega puxa os anteriores do canal junto. **Não julgue o canal antes de uns 30 reacts no subnicho** (ou uns 3 meses): até lá, olhe a retenção de cada vídeo, não o total de views, e não troque de nicho.
 Se a retenção é boa e o feed parou de mostrar, o problema é distribuição (variar formato e ritmo de postagem),
 não qualidade. Guarde o que aprendeu em `aprendizados/` (modelo em `aprendizados/_modelo.md`).

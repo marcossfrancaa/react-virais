@@ -13,6 +13,7 @@ A taxa de cliques da capa e o "assistiram x deslizaram" não vêm pela API: leia
 2. **Duração média**: meta perto de 97% do vídeo (com o loop, pode passar de 100%). Baixa = veja na curva o segundo em que cai.
 3. **Curva de retenção**: cada queda forte aponta uma fala e uma cena. O metricas.py faz essa ligação.
 4. **Ações** (curtidas, comentários com a palavra do CTA, compartilhamentos): se 1 e 2 estão bons e não cresce, o CTA está fraco.
+5. **Duração média do canal x ponto do convite**: o convite de inscrição (e a pergunta do meio) entra um pouco antes da duração média, num trecho sem queda; o `metricas.py` sugere o segundo. Compare os inscritos ganhos a cada 1.000 views antes e depois de mudar. Veja `cta-inscricao.md`.
 
 ## Como passar os números pra skill
 - **Print** (mais fácil): YouTube Studio > Conteúdo > o vídeo > Análises > Público (curva de retenção e "assistiram x deslizaram"). No TikTok: o vídeo > Mais > Análise. Mande o print pro Claude; ele preenche um metricas.json e roda `python tools/metricas.py --json metricas.json`.
