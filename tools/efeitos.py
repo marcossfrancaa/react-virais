@@ -16,7 +16,7 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from comum import fonte
+from comum import fonte, fonte_texto
 
 AMARELO = (255, 212, 0)          # 0xFFD400, o amarelo aprovado
 VERMELHO = (235, 30, 45)
@@ -588,3 +588,210 @@ def placar_aberto(pergunta, lados, prog, largura, titulo="E VOCÊ?", chamada="RE
     cw2 = _tam_texto(d, chamada, fc)[0]
     d.text(((largura - cw2) // 2, y), chamada, font=fc, fill=(70, 70, 70))
     return img
+
+
+# ------------------------------------------------------------------ sistema visual do layout bolinha
+# Uma família só (Archivo Black nos títulos, Archivo ExtraBold no texto menor), cantos de 16 px,
+# contorno escuro de 4 px em toda peça (separa de fundo claro), sombra curta embaixo.
+CANTO = 16
+CONTORNO = 4
+ESCURO = (14, 16, 20)
+
+
+def _sombra(img, desl=8, raio=10, forca=150):
+    """Sombra curta e macia embaixo da peça (RGBA)."""
+    a = img.getchannel("A")
+    pad = desl + raio * 2
+    base = Image.new("RGBA", (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0))
+    som = Image.new("L", base.size, 0)
+    som.paste(a.point(lambda v: forca if v > 10 else 0), (pad, pad + desl))
+    som = som.filter(ImageFilter.GaussianBlur(raio))
+    base.paste(Image.new("RGBA", base.size, (0, 0, 0, 255)), (0, 0), som)
+    base.alpha_composite(img, (pad, pad))
+    return base, pad
+
+
+def _txt_meio(d, cx, cy, txt, f, cor, contorno=0, cor_contorno=PRETO):
+    """Texto centrado na horizontal pela tinta e na vertical pela LINHA DE BASE (altura do H no meio de cy):
+    linha com acento ou sem acento fica na mesma altura, e o respiro em cima e embaixo é igual."""
+    x0, _, x1, _ = d.textbbox((0, 0), txt, font=f, anchor="ls", stroke_width=contorno)
+    hb = d.textbbox((0, 0), "H", font=f, anchor="ls")
+    alt_h = hb[3] - hb[1]
+    d.text((cx - (x1 - x0) / 2 - x0, cy + alt_h / 2), txt, font=f, fill=cor, anchor="ls",
+           stroke_width=contorno, stroke_fill=cor_contorno)
+
+
+def _altura_maiusc(f):
+    """Altura das maiúsculas com acento (É, Ã) e sem descendente: dá respiro igual em cima e embaixo."""
+    d = ImageDraw.Draw(Image.new("L", (10, 10)))
+    b1 = d.textbbox((0, 0), "ÉÃÇH", font=f)
+    b2 = d.textbbox((0, 0), "H", font=f)
+    return b2[3] - b1[1], b2[3] - b2[1]
+
+
+def faixa_tv(etiqueta, linhas, largura, prog=1.0, tam_max=66, tam_min=44):
+    """Faixa de telejornal genérica (nenhuma marca de emissora): etiqueta vermelha curta com letra branca
+    e, embaixo, faixa branca opaca com a pergunta em preto grosso, 1 ou 2 linhas, respiro igual em cima e
+    embaixo. Contorno escuro nas duas peças. A pergunta está inteira desde o 1º quadro; só a etiqueta entra
+    deslizando (prog 0 -> 1). Volta (imagem RGBA, deslocamento da sombra)."""
+    linhas = [l.upper() for l in linhas if l.strip()][:2]
+    pad_x = 30
+    tam = tam_max
+    while tam > tam_min:
+        f = fonte(tam)
+        tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
+        if all(tmp.textbbox((0, 0), l, font=f)[2] <= largura - 2 * pad_x - 2 * CONTORNO for l in linhas):
+            break
+        tam -= 2
+    f = fonte(tam)
+    alt_acento, alt_h = _altura_maiusc(f)
+    passo = int(alt_acento * 1.32)
+    resp = int(alt_acento * 0.55)                      # respiro igual em cima e embaixo
+    h_faixa = 2 * resp + passo * (len(linhas) - 1) + alt_acento + 2 * CONTORNO
+    fe = fonte(int(tam * 0.5))
+    ea, _ = _altura_maiusc(fe)
+    et = (etiqueta or "").upper()
+    tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
+    ew = tmp.textbbox((0, 0), et, font=fe)[2] + 40 if et else 0
+    eh = int(ea * 2.0) + 2 * CONTORNO if et else 0
+    sobe = eh - 2 * CONTORNO - 6 if et else 0          # a etiqueta pousa em cima da faixa, encostando nela
+    W, H = largura, sobe + h_faixa
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    y0 = sobe
+    d.rounded_rectangle([0, y0, W - 1, H - 1], radius=CANTO, fill=BRANCO + (255,), outline=ESCURO + (255,),
+                        width=CONTORNO)
+    # barrinha vermelha na esquerda da faixa: liga a etiqueta à faixa
+    d.rounded_rectangle([CONTORNO, y0 + CONTORNO, CONTORNO + 9, H - 1 - CONTORNO], radius=4, fill=VERMELHO + (255,))
+    cy = y0 + CONTORNO + resp + alt_acento - alt_h / 2
+    for l in linhas:
+        _txt_meio(d, W / 2 + 6, cy, l, f, PRETO)
+        cy += passo
+    if et:
+        k = sai_rapido(min(max(prog, 0), 1))
+        ex = int(-ew * (1 - k)) + 14
+        etq = Image.new("RGBA", (ew, eh), (0, 0, 0, 0))
+        de = ImageDraw.Draw(etq)
+        de.rounded_rectangle([0, 0, ew - 1, eh - 1], radius=10, fill=VERMELHO + (255,), outline=ESCURO + (255,),
+                             width=CONTORNO)
+        _txt_meio(de, ew / 2, eh / 2, et, fe, BRANCO)
+        if ex + ew > 0:
+            img.alpha_composite(etq, (max(ex, 0), 0), (max(-ex, 0), 0))
+    return _sombra(img)
+
+
+def bolinha(rosto_rgb, diam, falando=0.0, entrada=1.0, t=0.0):
+    """Sua gravação (já recortada, quadrada) numa bolinha com anel branco, contorno escuro e sombra.
+    Quando é você falando, um anel amarelo fino acompanha a sua voz (falando 0..1). Nada é inventado:
+    a imagem é a gravação como ela é, só recortada."""
+    anel, borda = 8, CONTORNO
+    extra = 9                                          # espaço do anel amarelo
+    tot = diam + 2 * (anel + borda + extra)
+    img = Image.new("RGBA", (tot, tot), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = tot / 2
+    r_foto = diam / 2
+    if falando > 0.02:
+        ra = r_foto + anel + borda + 2 + 5 * min(falando, 1.0)
+        d.ellipse([c - ra, c - ra, c + ra, c + ra], fill=AMARELO + (int(255 * min(1.0, 0.55 + falando)),))
+    rb = r_foto + anel + borda
+    d.ellipse([c - rb, c - rb, c + rb, c + rb], fill=ESCURO + (255,))
+    rw = r_foto + anel
+    d.ellipse([c - rw, c - rw, c + rw, c + rw], fill=BRANCO + (255,))
+    foto = Image.fromarray(rosto_rgb).convert("RGB")
+    if foto.size != (diam, diam):
+        foto = foto.resize((diam, diam), Image.LANCZOS)
+    m = Image.new("L", (diam * 3, diam * 3), 0)
+    ImageDraw.Draw(m).ellipse([0, 0, diam * 3 - 1, diam * 3 - 1], fill=255)
+    m = m.resize((diam, diam), Image.LANCZOS)
+    img.paste(foto, (int(c - r_foto), int(c - r_foto)), m)
+    sh, pad = _sombra(img, desl=6, raio=12, forca=120)
+    e = sai_rapido(min(max(entrada, 0), 1))
+    if e < 0.999:
+        s = 0.88 + 0.12 * e
+        sh = sh.resize((max(1, int(sh.width * s)), max(1, int(sh.height * s))), Image.BICUBIC)
+    return sh
+
+
+def pergunta_final(pergunta, lados, prog, largura, titulo="E VOCÊ?", chamada="RESPONDE NOS COMENTÁRIOS"):
+    """Pergunta final sozinha na tela: etiqueta, a pergunta grande e, se houver, as DUAS respostas da própria
+    pergunta como botões (nada de concordo/discordo solto). Sem placar, sem ponteiro, sem piscar."""
+    pad = 34
+    linhas = quebra(pergunta.upper(), 18) if pergunta else []
+    fp = ajusta_fonte(linhas, largura - 2 * pad - 2 * CONTORNO, 66, 40)
+    aa, ah = _altura_maiusc(fp)
+    passo = int(aa * 1.3)
+    lados = [str(x).upper() for x in (lados or [])][:2]
+    fl = fonte_texto(34, 900) if lados else None
+    if lados:
+        fl = ajusta_fonte(lados, (largura - 3 * pad) // 2 - 36, 40, 26)
+    bh = int(fl.size * 2.1) if lados else 0
+    fc = fonte_texto(26, 800)
+    ft = fonte(30)
+    ta, _ = _altura_maiusc(ft)
+    eh = int(ta * 2.0) + 2 * CONTORNO
+    topo = eh // 2
+    h = topo + eh // 2 + 22 + passo * (len(linhas) - 1) + aa + 30 + (bh + 26 if lados else 0) + 44 + pad // 2
+    img = Image.new("RGBA", (largura, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, topo, largura - 1, h - 1], radius=CANTO, fill=BRANCO + (255,), outline=ESCURO + (255,),
+                        width=CONTORNO)
+    # etiqueta em cima, no mesmo estilo da etiqueta da faixa
+    tw = d.textbbox((0, 0), titulo, font=ft)[2] + 40
+    ex = (largura - tw) // 2
+    d.rounded_rectangle([ex, 0, ex + tw, eh], radius=10, fill=VERMELHO + (255,), outline=ESCURO + (255,), width=CONTORNO)
+    _txt_meio(d, largura / 2, eh / 2, titulo, ft, BRANCO)
+    cy = topo + eh // 2 + 22 + aa - ah / 2
+    for ln in linhas:
+        _txt_meio(d, largura / 2, cy, ln, fp, PRETO)
+        cy += passo
+    y = topo + eh // 2 + 22 + passo * (len(linhas) - 1) + aa + 30
+    if lados:
+        k = sai_rapido(min(max(prog, 0), 1))
+        cw = (largura - 3 * pad) // 2
+        for i, (lado, cor) in enumerate(zip(lados, (AZUL, VERMELHO))):
+            x0 = pad if i == 0 else 2 * pad + cw
+            desl = int((1 - k) * (-40 if i == 0 else 40))
+            d.rounded_rectangle([x0 + desl, y, x0 + cw + desl, y + bh], radius=12, fill=cor + (255,),
+                                outline=ESCURO + (255,), width=3)
+            _txt_meio(d, x0 + desl + cw / 2, y + bh / 2, lado, fl, BRANCO)
+        y += bh + 26
+    _txt_meio(d, largura / 2, y + 14, chamada, fc, (70, 72, 78))
+    return _sombra(img)[0]
+
+
+def legenda_fixa(palavras, atual, tam=74, t_palavra=1.0):
+    """Legenda do layout bolinha: TAMANHO FIXO (nunca encolhe pra caber: quem quebra é o agrupamento),
+    branca com contorno preto forte, a palavra falada em amarelo com um leve pulinho."""
+    txt = [p.upper() for p in palavras]
+    f = fonte(tam)
+    contorno = max(7, tam // 9)
+    tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
+    esp = int(tmp.textbbox((0, 0), " ", font=f)[2] * 1.25) or tam // 3
+    ws = [tmp.textbbox((0, 0), p, font=f, stroke_width=contorno) for p in txt]
+    aa, ah = _altura_maiusc(f)
+    W = sum(b[2] - b[0] for b in ws) + esp * (len(ws) - 1) + 2 * contorno + 20
+    H = aa + 2 * contorno + 26
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    x = contorno + 10
+    cy = contorno + 13 + aa - ah / 2
+    for i, (p, b) in enumerate(zip(txt, ws)):
+        w = b[2] - b[0]
+        if i == atual:
+            s = 1 + 0.06 * math.sin(min(t_palavra / 0.16, 1.0) * math.pi)
+            fz = fonte(int(tam * s)) if s > 1.004 else f
+            _txt_meio(d, x + w / 2, cy, p, fz, AMARELO, contorno, PRETO)
+        else:
+            _txt_meio(d, x + w / 2, cy, p, f, BRANCO, contorno, PRETO)
+        x += w + esp
+    return img
+
+
+def largura_legenda(palavras, tam=74):
+    f = fonte(tam)
+    contorno = max(7, tam // 9)
+    tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
+    esp = int(tmp.textbbox((0, 0), " ", font=f)[2] * 1.25) or tam // 3
+    ws = [tmp.textbbox((0, 0), p.upper(), font=f, stroke_width=contorno) for p in palavras]
+    return sum(b[2] - b[0] for b in ws) + esp * (len(ws) - 1) + 2 * contorno + 20

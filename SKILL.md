@@ -185,6 +185,44 @@ Vídeo morno, que todo mundo concorda, não entra. Vídeo que parece velho tamb�
 - Logo e @ de outros escondidos.
 - O fim emenda no primeiro quadro (loop).
 
+**Em pé com bolinha (`"layout": "bolinha"`), o original em tela cheia e você numa bolinha:**
+Tudo aqui é medido pelo programa (`tools/rosto.py` + `tools/bolinha.py`), não chutado. Precisa do
+`pip install opencv-python-headless` (o modelo de rosto, 230 KB, baixa sozinho na 1ª vez).
+- **Bolinha de tamanho fixo** (260 px). O recorte sai do seu rosto medido na gravação inteira (todos os
+  trechos usados, porque você se mexe): cabeça inteira, folga em cima, um pouco de ombro, centralizado, e
+  **parado o vídeo todo**. A gravação entra como é: nada de lateral borrada ou preenchida, zoom mexendo,
+  filtro ou mudança no rosto. Se você está perto da borda da gravação, o recorte encosta na borda e o render
+  avisa (não inventa fundo). Anel branco com contorno escuro e sombra; quando é você falando, um anel
+  amarelo fino acompanha a sua voz. Aparece desde o 1º quadro.
+- **Lugar calculado**: o programa acha os rostos do original no vídeo todo e põe a bolinha num canto livre,
+  fora de rosto, da faixa, da legenda e das áreas do app (abas em cima, botões da direita, nome e descrição
+  embaixo, TikTok e Shorts juntos). Fica no mesmo lugar o vídeo todo. Não coube: tenta o outro lado, abre
+  uma linha embaixo da faixa (o original desce) e reenquadra o original; se ainda assim não couber, **para e
+  diz o motivo** em vez de soltar vídeo errado.
+- **Faixa de cima**: etiqueta vermelha curta com letra branca (`"etiqueta"`, padrão POLÊMICA; troque pelo
+  tema: DEBATE, VOCÊ DECIDE, ATENÇÃO...) e faixa branca opaca com a pergunta em preto grosso, 1 ou 2 linhas,
+  respiro igual em cima e embaixo, contorno escuro nas duas peças. A pergunta está inteira desde o 1º quadro
+  (só a etiqueta entra deslizando). Nunca nome, cor ou logo de emissora. O original desce o necessário pra
+  faixa nunca cortar testa.
+- **Abertura**: no layout bolinha, a abertura é o auge do original já com a faixa e a bolinha (sem tela crua
+  e sem rebobinar).
+- **Nada em cima de rosto**: cartão, nota, selo e pergunta entram só na área sem rosto *daquele trecho*;
+  a legenda nunca passa nos olhos ou na boca. Bloco sem lugar pra cartão: o render para e diz qual.
+- **Legenda de tamanho fixo** (nunca encolhe): quem quebra é o agrupamento, por sentido (pontuação fecha o
+  bloco, não termina em "de", "que", "é"..., "428 mil" não se separa). Branca com contorno preto forte, a
+  palavra falada em amarelo. O whisper dá o tempo; a **grafia vem do seu `texto`** (onde o whisper ouviu
+  errado, vale o texto). O texto inteiro sai em `render/legenda.txt` pra conferir antes de postar.
+- **Fechamento**: a última pergunta (`pergunta` no último bloco seu) fica **sozinha**: o original escurece,
+  somem faixa, legenda, selo, carimbo e pausa, e você fica na bolinha. Ela é a sua última fala, no molde
+  "E você, faria X ou deixaria como está?". Botões só se forem as duas respostas da própria pergunta
+  (`"lados": ["FARIA", "DEIXARIA"]`); nada de concordo/discordo solto. Nada de fala sua depois dela.
+- Saídas extras: `render/conferencia_bolinha.jpg` (quadros com os botões e textos do app desenhados por
+  cima, os rostos medidos e a bolinha: olhe antes de entregar) e os avisos do render.
+- Sem rosto detectado (ou sem OpenCV): informe na mão. `"bolinha": {"eu": [cx, cy, lado]}` (0 a 1, lado =
+  fração da altura da gravação) e `"rostos_original": [[x, y, w, h], ...]` (0 a 1). Também dá pra fixar o
+  lugar: `"bolinha": {"lugar": [x, y]}` (centro em px) ou `"lado": "esquerda"`. O programa confere igual.
+- Exemplo completo: `exemplo/react-bolinha.json`.
+
 **Deitado 1920x1080 (vídeo normal do YouTube):**
 - O original ocupa a **tela toda**.
 - Você **pequeno num canto** (moldura branca arredondada com sombra), sempre do lado em que seu olhar aponta

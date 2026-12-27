@@ -10,6 +10,7 @@ plataforma e texto dentro da zona segura. Sai com erro (código 1) se alguma reg
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -219,6 +220,66 @@ def main():
         th = os.path.join(raiz, "render", "thumb.jpg")
         ok = os.path.exists(th) and os.path.getsize(th) < 2 * 1024 * 1024
         r(OK if ok else FALHA, "thumbnail 16:9", "render/thumb.jpg 1280x720" if ok else "faltou a thumb.jpg")
+
+    # ---- layout bolinha: medido, não chutado
+    bol = reg.get("bolinha")
+    if bol:
+        bx = bol["box"]
+        cx, cy, rr = (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2, (bx[2] - bx[0]) / 2
+
+        def bate_c(b_):
+            nx, ny = min(max(cx, b_[0]), b_[2]), min(max(cy, b_[1]), b_[3])
+            return (nx - cx) ** 2 + (ny - cy) ** 2 < rr * rr
+        ruim = [n for n, u in bol["ui"] if bate_c(u)] + (["rosto do original"] if any(bate_c(f) for f in bol["rostos"]) else [])
+        r(FALHA if ruim else OK, "bolinha no lugar", ("encosta em: " + ", ".join(ruim)) if ruim else
+          f"canto livre fixo {bx}, fora de rosto, faixa, legenda e botões do app")
+        nt = bol.get("nota") or {}
+        fr = nt.get("rosto_frac")
+        if fr is not None:
+            r(OK if 0.30 <= fr <= 0.62 else AVISO, "rosto na bolinha",
+              f"rosto ocupa {fr:.0%} da bolinha" + ("" if 0.30 <= fr <= 0.62 else " (o certo é 30% a 62%: cabeça inteira, nem longe nem cortada)"))
+        for av in bol.get("avisos", []):
+            r(AVISO, "bolinha", av)
+        tfin = (reg.get("final") or {}).get("t")
+
+        def bate(a_, b_):
+            return not (a_[2] <= b_[0] or b_[2] <= a_[0] or a_[3] <= b_[1] or b_[3] <= a_[1])
+        def rostos_em(t, tipo):
+            # legenda: olhos e boca (o "núcleo"); cartão, nota, selo: o rosto inteiro com testa
+            chave = "nucleo_bloco" if tipo == "legenda" else "rostos_bloco"
+            for i, b_ in enumerate(reg["blocos"]):
+                if b_["t0"] <= t < b_["t0"] + b_["dur"] and bol.get(chave):
+                    return bol[chave][i]
+            return bol["rostos"]
+        em_rosto = sorted({k for k, t, b_ in reg["textos"] if k in ("legenda", "cartao", "nota", "pergunta", "selo", "pausa",
+                                                                       "replay", "carimbo")
+                           and not (tfin is not None and t >= tfin - 0.1) and any(bate(b_, f) for f in rostos_em(t, k))})
+        r(FALHA if em_rosto else OK, "nada em cima de rosto",
+          ("cobre rosto: " + ", ".join(em_rosto)) if em_rosto else "faixa, legenda e cartões fora dos rostos medidos")
+    # ---- fechamento: pergunta falada com as duas respostas, sozinha, e nada depois
+    fin = reg.get("final") or {}
+    if fin.get("bloco") is not None:
+        k_f = fin["bloco"]
+        depois = [i for i, b_ in enumerate(reg["blocos"]) if i > k_f and b_["tipo"] == "eu"]
+        r(FALHA if depois else OK, "nada depois da pergunta final",
+          "tem fala sua depois da pergunta (não entregue o veredito: termine na pergunta)" if depois else
+          "o vídeo termina na pergunta")
+        pf = (reg.get("perguntas") or [{}])[-1] if reg.get("perguntas") else {}
+        lados = [str(x).upper() for x in (pf.get("lados") or [])]
+        genericos = {"CONCORDO", "DISCORDO", "SIM", "NÃO", "AGREE", "DISAGREE", "FATO", "EXAGERO", "FALSO", "VERDADE",
+                     "DE ACUERDO", "EN CONTRA", "MEIA-VERDADE", "OPINIÃO"}
+        if lados and (len(lados) != 2 or any(l in genericos for l in lados)):
+            r(FALHA, "respostas da pergunta final", f"{' x '.join(lados)}: os botões têm que ser as duas respostas da "
+              "própria pergunta (ex.: \"faria\" x \"deixaria\"), nunca concordo/discordo nem selo")
+        else:
+            r(OK, "respostas da pergunta final", " x ".join(lados) if lados else "sem botões (só a pergunta)")
+        txt = (pf.get("texto") or "").lower()
+        r(OK if re.search(r"\b(ou|or|o)\b", txt) else AVISO, "pergunta com dois lados",
+          "pergunta põe os dois lados pra escolher" if re.search(r"\b(ou|or|o)\b", txt) else
+          "a pergunta final não tem \"ou\": use o molde \"E você, faria X ou deixaria como está?\"")
+    trocas = reg.get("legenda_trocas") or []
+    r(AVISO if trocas else OK, "legenda conferida", (f"{len(trocas)} palavra(s) do whisper trocadas pelo seu texto; "
+      "confira render/legenda.txt") if trocas else "texto da legenda em render/legenda.txt")
 
     # ---- volume
     for s in saidas:

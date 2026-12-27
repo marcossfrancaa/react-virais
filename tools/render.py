@@ -35,6 +35,7 @@ PAUSAS = {"pt": ["PAUSEI", "PERAÍ", "VOLTA ISSO", "ESPERA AÍ", "OPA"],
           "en": ["PAUSE", "WAIT", "RUN IT BACK", "HOLD ON"]}
 PERGUNTA_TIT = {"pt": "E VOCÊ?", "es": "¿Y TÚ?", "en": "WHAT DO YOU THINK?"}
 PERGUNTA_CHAMADA = {"pt": "RESPONDE NOS COMENTÁRIOS", "es": "RESPONDE EN LOS COMENTARIOS", "en": "TELL ME IN THE COMMENTS"}
+TAM_LEG_BOL = 74                           # legenda do layout bolinha: tamanho fixo, nunca encolhe
 LADOS_PADRAO = {"pt": ("CONCORDO", "DISCORDO"), "es": ("DE ACUERDO", "EN CONTRA"), "en": ("AGREE", "DISAGREE")}
 NOTA_TITULO = {"pt": "CONTEXTO QUE FALTOU", "es": "CONTEXTO QUE FALTÓ", "en": "MISSING CONTEXT"}
 
@@ -48,6 +49,9 @@ class Layout:
         f = FORMATOS[tela]
         self.tela, self.W, self.H = tela, f["W"], f["H"]
         self.seguro = f["seguro"]
+        # layout "bolinha" (em pé): original em tela cheia e você numa bolinha de tamanho fixo (tools/bolinha.py)
+        self.bolinha = tela == "vertical" and cfg.get("layout") == "bolinha"
+        self.bol_rect = (0, 0, 1, 1)
         if tela == "vertical":
             self.d0, self.d1 = 760, 1060                       # divisão (y): você em cima ~40% / ~55%
             self.max_eu = (self.W, self.d1)
@@ -56,6 +60,10 @@ class Layout:
             self.leg_larg = 760
             self.leg_x = 510                                   # meio da zona segura (botões do app à direita)
             self.caixa_larg = int(self.W * 0.92)
+            if self.bolinha:
+                self.max_pr = (self.W, self.H)
+                d_ = int((cfg.get("bolinha") or {}).get("diametro", 260))
+                self.max_eu = (d_, d_)
         else:
             # deitado: original na tela toda; você pequeno num canto, do lado pra onde seu olhar aponta
             # (olhando pra esquerda -> canto direito, olhando pro vídeo). "canto" no react.json manda mais.
@@ -90,6 +98,8 @@ class Layout:
 
     def areas(self, m):
         """(x0, y0, x1, y1) da sua tela e do original."""
+        if self.bolinha:
+            return self.bol_rect, (0, 0, self.W, self.H)
         if self.tela == "vertical":
             d = self.div(m)
             return (0, 0, self.W, d), (0, d, self.W, self.H)
@@ -110,6 +120,16 @@ def compila(cfg, raiz):
     rot = cfg["roteiro"]
     # abertura crua: o trecho mais polêmico, tela cheia, sem você e sem texto; congela no auge e rebobina
     ab = cfg.get("abertura")
+    bolinha_ = cfg.get("tela") == "vertical" and cfg.get("layout") == "bolinha"
+    if ab and bolinha_:
+        # bolinha: a abertura é o auge do original JÁ com a pergunta na faixa e você na bolinha, desde o
+        # 1º quadro (sem tela crua e sem rebobinar)
+        trechos = ab if isinstance(ab[0], (list, tuple)) else [ab]
+        for a, b in trechos:
+            blocos.append({"tipo": "clipe", "t0": t, "dur": b - a, "de": a, "ate": b, "item": {"abertura": True}})
+            t += b - a
+            ult_fim = b
+        ab = None
     if ab:
         trechos = ab if isinstance(ab[0], (list, tuple)) else [ab]
         for a, b in trechos:
@@ -279,6 +299,19 @@ def main():
     w0, h0 = tamanho(principal)
     Wp, Hp = L.max_pr
     We, He = L.max_eu
+    bol = None
+    if L.bolinha:
+        import bolinha as bl
+        reac_ = cfg.get("reacao") or ([0.0, min(4.0, duracao(eu))] if eu else None)
+        if not eu:
+            sys.exit('layout bolinha precisa da sua gravação ("eu")')
+        bol = bl.prepara(cfg, L, blocos, principal, eu, w0, h0, reac_, mapa_ponto)
+        pcx, pcy = bol["pcx"], bol["pcy"]
+        ecx, ecy = 0.5, 0.5
+        L.bol_rect = bol["box"]
+        voz_niv, voz_hz = bl.nivel_voz(eu)
+        for av in bol["avisos"]:
+            print("AVISO (bolinha):", av)
     caixas_esc = []
     for c in cfg.get("esconder", []):
         x0, y0 = mapa_ponto(c["x"], c["y"], w0, h0, Wp, Hp, pcx, pcy)
@@ -334,6 +367,7 @@ def main():
     # ---------------- legenda (palavras com tempo no vídeo final)
     idioma = cfg.get("idioma", "pt")
     palavras = []
+    legenda_trocas = []
     for b in blocos:
         it = b["item"]
         if b["tipo"] in ("abertura", "rebobina"):
@@ -345,13 +379,30 @@ def main():
         else:
             x = audio(b["audio"], b["de"], b["dur"])
         ws = None if it.get("texto") and os.environ.get("REACT_SO_TEXTO") else lg.transcreve(x, idioma)
+        if ws and it.get("texto"):
+            # o tempo vem do whisper, a grafia vem do seu texto (o whisper erra "folga", "para"...)
+            ws, troc = lg.corrige_pelo_texto(ws, it["texto"])
+            for de_, para_ in troc:
+                legenda_trocas.append(f"{b['t0']:.1f}s: \"{de_}\" -> \"{para_}\"")
         if not ws and it.get("texto"):
             ws = lg.estimadas(it["texto"], x)
         for p, t0, t1 in ws or []:
             palavras.append((p, b["t0"] + t0, b["t0"] + t1))
     grupos = []
-    for g, ts in lg.grupos(palavras):
+    if L.bolinha:
+        cabe = lambda ws_: fx.largura_legenda(ws_, TAM_LEG_BOL) <= L.leg_larg   # noqa: E731
+        grupos_ = lg.grupos(palavras, cabe=cabe, idioma=idioma)
+    else:
+        grupos_ = lg.grupos(palavras, idioma=idioma)
+    for g, ts in grupos_:
         grupos.append((g, ts))
+    # texto da legenda inteiro num arquivo, pra conferir antes de postar
+    os.makedirs(os.path.join(raiz, "render"), exist_ok=True)
+    with open(os.path.join(raiz, "render", "legenda.txt"), "w", encoding="utf-8") as f_:
+        for g, ts in grupos:
+            f_.write(f"{ts[0][0]:6.2f}s  {' '.join(g).upper()}\n")
+    for tr_l in legenda_trocas:
+        print("legenda corrigida pelo texto:", tr_l)
 
     # ---------------- peças prontas
     linhas_caixa = cfg.get("caixa") or fx.quebra(cfg.get("capa", ""), 18)
@@ -379,7 +430,8 @@ def main():
     cartoes, carimbos, pontos, notas, selos_img = {}, {}, {}, {}, {}
     selos_ate = []                     # placar: selos já mostrados até cada bloco
     LARG_PECA = 760 if tela == "vertical" else 900
-    ENC_CAIXA = 0.35                       # quanto a caixa encolhe quando entra um cartão
+    ENC_CAIXA = 0.35
+    # ENC_CAIXA: quanto a caixa encolhe quando entra um cartão
     for k, b in enumerate(blocos):
         it = b["item"]
         if b["tipo"] == "eu" and k > 0 and blocos[k - 1]["tipo"] == "clipe" and not it.get("por_cima"):
@@ -422,12 +474,9 @@ def main():
             pg = {"texto": pg}
         if not pg:
             return None
-        if not pg.get("lados"):
-            sl = []
-            for _, s_ in selos_ate:
-                if s_ not in sl:
-                    sl.append(s_)
-            pg["lados"] = sl[:2] if len(sl) >= 2 else LADOS_PADRAO.get(idioma, LADOS_PADRAO["en"])
+        # lados = as DUAS respostas da própria pergunta ("faria" x "deixaria"), só se vierem escritos.
+        # Nada de concordo/discordo solto nem selos (FATO, EXAGERO) virando botão.
+        pg["lados"] = [str(x) for x in (pg.get("lados") or [])][:2]
         return pg
 
     def info_eu(b):
@@ -660,6 +709,15 @@ def main():
     else:
         sys.exit('Falta "eu" (sua gravação) no react.json')
 
+    # pergunta final: a última placa de pergunta do vídeo fica SOZINHA na tela (sem faixa, legenda, selo,
+    # carimbo, pausa ou cartão), com você na bolinha
+    k_final, t_final = None, None
+    for k_, b_ in enumerate(blocos):
+        pg_f = pergunta_de(b_["item"]) if b_["tipo"] == "eu" else None
+        if pg_f:
+            k_final = k_
+            t_final = b_["t0"] + (pg_f.get("em") if pg_f.get("em") is not None else max(b_["dur"] - 3.0, 0.3))
+
     # ---------------- encoder
     sem_audio = os.path.join(raiz, "render", "_video_sem_audio.mp4")
     enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -752,7 +810,18 @@ def main():
                 arr = np.roll(arr, (dyf, dxf), axis=(0, 1))
         anc_p = 0.5
         rp, ox_p, oy_p = recorta(arr, px1 - px0, py1 - py0, anc_p)
-        quadro.paste(Image.fromarray(np.ascontiguousarray(rp)), (px0, py0))
+        if bol and bol["dy"]:
+            # o original desce o suficiente pra faixa não cortar testa; em cima fica a barra escura da faixa
+            quadro.paste(Image.fromarray(np.ascontiguousarray(rp[:L.H - bol["dy"]])), (0, bol["dy"]))
+            topo_ = np.linspace(10, 26, bol["dy"]).astype(np.uint8)[:, None, None] * np.ones((1, L.W, 3), np.uint8)
+            quadro.paste(Image.fromarray(topo_), (0, 0))
+        else:
+            quadro.paste(Image.fromarray(np.ascontiguousarray(rp)), (px0, py0))
+        final_on = t_final is not None and t >= t_final - 0.1 and k == k_final
+        if bol and final_on:
+            # fechamento: o original some no fundo (escurece) e a pergunta fica sozinha, com você na bolinha
+            k_esc = fx.suave((t - t_final + 0.1) / 0.45)
+            quadro = Image.fromarray((np.asarray(quadro).astype(np.float32) * (1 - 0.72 * k_esc)).astype(np.uint8))
 
         # --- você
         arr_e = qe
@@ -761,14 +830,16 @@ def main():
             if 0 <= dz < 0.9:
                 arr_e = fx.zoom(arr_e, 1 + 0.14 * (fx.sai_rapido(dz / 0.1) if dz < 0.65 else 1 - fx.suave((dz - 0.65) / 0.25)),
                                 0.5, 0.35)
-        if tela == "vertical":
+        if tela == "vertical" and not L.bolinha:
             re_, _, _ = recorta(arr_e, ex1 - ex0, ey1 - ey0, 0.3)
             quadro.paste(Image.fromarray(np.ascontiguousarray(re_)), (ex0, ey0))
 
         # --- caixa de jornal (capa grande no começo)
         tr_ = t - T0                              # tempo desde que o react começou
         t_atual[0] = tr_
-        if tela == "horizontal":
+        if L.bolinha:
+            peca, esc = None, 0.0
+        elif tela == "horizontal":
             peca = tarja.quadro(cfg.get("capa") or pergunta, tr_) if tr_ < T_CAPA else \
                 faz_caixa(min(max((tr_ - T_CAPA - 0.05) / 0.4, 0), 1))
             esc = 1.0
@@ -780,20 +851,25 @@ def main():
             esc = fx.pop(tr_ - T_CAPA)
             if tr_ - T_CAPA < 0.6:
                 peca = faz_caixa(min(max((tr_ - T_CAPA - 0.15) / 0.4, 0), 1))
-        ccx, ccy = L.centro_caixa(m, peca.height)
-        if tela == "vertical" and tr_ >= T_CAPA:
+        ccx, ccy = L.centro_caixa(m, peca.height) if peca is not None else (0, 0)
+        if tela == "vertical" and tr_ >= T_CAPA and not L.bolinha:
             # cartão na tela: a caixa encolhe pra cima (o topo fica parado) e abre espaço pro cartão
             # caber inteiro acima da descrição do app, sem precisar ficar miúdo
             enc_c = 1 - ENC_CAIXA * cartao_na_tela(k, b, tl, t_rep)
             ccy -= peca.height * esc * (1 - enc_c) / 2
             esc *= enc_c
-        caixa_box = fx.cola(quadro, peca, ccx, ccy, esc)
+        caixa_box = fx.cola(quadro, peca, ccx, ccy, esc) if peca is not None else None
         if caixa_box:
             textos.append(("caixa", t, caixa_box))
-        cb_y1 = caixa_box[3] if caixa_box else py0
+        cb_y1 = caixa_box[3] if caixa_box else (bol["faixa_box"][3] if bol else py0)
 
         # zona livre do original (abaixo da caixa, acima da legenda)
-        if tela == "vertical":
+        if bol and bol["por_bloco"][k]["livre"]:
+            livre_y0, fundo_livre = bol["por_bloco"][k]["livre"][0] + 4, bol["por_bloco"][k]["livre"][1]
+            livre_y1 = min(fundo_livre, L.leg_y - 80)
+        elif bol:                              # sem lugar sem rosto: nenhum cartão entra (avisado)
+            livre_y0, fundo_livre, livre_y1 = L.H, L.H, L.H
+        elif tela == "vertical":
             livre_y0 = max(py0, cb_y1) + 24
             livre_y1 = L.leg_y - 80
             fundo_livre = L.seguro[3]
@@ -810,19 +886,19 @@ def main():
             pg_ = pergunta_de(it)
             if pg_:                            # a placa da pergunta ocupa o mesmo lugar do selo da pausa
                 nota_vis = nota_vis or tl >= (pg_.get("em") if pg_.get("em") is not None else max(b["dur"] - 3.0, 0.3)) - 0.1
-            if k in pausas_img and k not in cartoes and not nota_vis:
+            if k in pausas_img and k not in cartoes and not nota_vis and not final_on:
                 pi_ = pausas_img[k]
                 bx = fx.cola(quadro, pi_, max(px0, L.seguro[0]) + 10 + pi_.width // 2, livre_y0 + pi_.height // 2,
                              fx.pop(tl))
                 if bx:
                     textos.append(("pausa", t, bx))
-            if rep_ and tl < t_rep:
+            if rep_ and tl < t_rep and not final_on:
                 x_r = max(px0, L.seguro[0]) + 10 + (pausas_img[k].width + 16 if k in pausas_img else 0)
                 bx = fx.cola(quadro, replay_img, x_r + replay_img.width // 2,
                              livre_y0 + max(replay_img.height, 40) // 2 + 4, fx.pop(tl - 0.1))
                 if bx:
                     textos.append(("replay", t, bx))
-            if k in pontos:
+            if k in pontos and not final_on:
                 p_img = pontos[k]
                 dir_lim = min(px1, L.seguro[2])
                 if tela == "horizontal" and "cima-direita" in L.canto:
@@ -850,7 +926,7 @@ def main():
                            min(max((tl - 0.35) / 0.9, 0), 1), it.get("rotulo"), y_min=livre_y0)
                 eventos_circ = True
                 _ = eventos_circ
-            if k in cartoes:
+            if k in cartoes and not final_on:
                 c = cartoes[k]
                 tc = it["cartao"].get("em", 0.6)
                 ate = it["cartao"].get("ate", b["dur"] - 0.2)
@@ -863,7 +939,7 @@ def main():
                     if bx:
                         textos.append(("cartao", t, bx))
                         cards_bx.append(bx)
-            if k in carimbos:
+            if k in carimbos and not final_on:
                 tc = it.get("carimbo_em", max(b["dur"] - 1.6, 0.3))
                 if tl >= tc:
                     c = carimbos[k]
@@ -873,7 +949,7 @@ def main():
                     bx = fx.cola(quadro, c, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2 + dx, (livre_y0 + livre_y1) // 2 + dy, esc)
                     if bx and tl - tc > 0.2:
                         textos.append(("carimbo", t, bx))
-            if k in notas:
+            if k in notas and not final_on:
                 c = notas[k]
                 tn = it["nota"].get("em", t_rep + 0.5)
                 ate = it["nota"].get("ate", b["dur"] - 0.2)
@@ -892,14 +968,20 @@ def main():
                 tq = pg.get("em") if pg.get("em") is not None else max(b["dur"] - 3.0, 0.3)
                 ate_q = pg.get("ate", b["dur"] + 1)
                 if tq <= tl <= ate_q:
-                    pa = fx.placar_aberto(pg.get("texto", ""), pg["lados"], (tl - tq) / 0.45, LARG_PECA,
-                                          titulo=pg.get("titulo") or PERGUNTA_TIT.get(idioma, PERGUNTA_TIT["en"]),
-                                          chamada=pg.get("chamada") or PERGUNTA_CHAMADA.get(idioma, PERGUNTA_CHAMADA["en"]),
-                                          t=tl - tq)
-                    alt_disp = fundo_livre - livre_y0 - 20
-                    e_ = min(1.0, alt_disp / pa.height)
-                    bx = fx.cola(quadro, pa, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2,
-                                 livre_y0 + 10 + pa.height * e_ / 2, e_ * fx.pop(tl - tq))
+                    pa = fx.pergunta_final(pg.get("texto", ""), pg["lados"], (tl - tq) / 0.45, LARG_PECA - 60,
+                                           titulo=pg.get("titulo") or PERGUNTA_TIT.get(idioma, PERGUNTA_TIT["en"]),
+                                           chamada=pg.get("chamada") or PERGUNTA_CHAMADA.get(idioma, PERGUNTA_CHAMADA["en"]))
+                    if bol and final_on:            # sozinha: no meio da tela, abaixo da bolinha, tamanho cheio
+                        y_top = bol["box"][3] + 40 if bol["box"][3] < L.H * 0.5 else L.seguro[1] + 40
+                        y_bot = L.seguro[3] if bol["box"][1] > L.H * 0.5 or bol["box"][3] < L.H * 0.5 else bol["box"][1] - 30
+                        e_ = min(1.0, (y_bot - y_top) / pa.height)
+                        bx = fx.cola(quadro, pa, (L.seguro[0] + L.seguro[2]) // 2, (y_top + y_bot) / 2,
+                                     e_ * (0.94 + 0.06 * fx.sai_rapido((tl - tq) / 0.3)), min(1.0, (tl - tq + 0.05) / 0.2))
+                    else:
+                        alt_disp = fundo_livre - livre_y0 - 20
+                        e_ = min(1.0, alt_disp / pa.height)
+                        bx = fx.cola(quadro, pa, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2,
+                                     livre_y0 + 10 + pa.height * e_ / 2, e_ * fx.pop(tl - tq))
                     if bx:
                         textos.append(("pergunta", t, bx))
                         cards_bx.append(bx)
@@ -917,7 +999,7 @@ def main():
                     if bx:
                         textos.append(("veredito", t, bx))
                         cards_bx.append(bx)
-            if k in selos_img:
+            if k in selos_img and not final_on:
                 ts_ = it.get("selo_em", max(b["dur"] - 1.2, 0.4))
                 if tl >= ts_:
                     sl = selos_img[k]
@@ -942,7 +1024,29 @@ def main():
             fr = fx.moldura(arr_e, ex1 - ex0, ey1 - ey0)
             fx.cola(quadro, fr, (ex0 + ex1) // 2, (ey0 + ey1) // 2)
 
+        # --- bolinha: faixa de cima e você (layout bolinha)
+        if bol:
+            sai_f = fx.suave((t - t_final) / 0.3) if final_on else 0.0
+            if sai_f < 0.999:
+                fimg, sp_ = fx.faixa_tv(bol["etiqueta"], bol["faixa_linhas"], bl.LARG_FAIXA, prog=t / 0.35) \
+                    if t < 0.4 else (bol["faixa"], bol["faixa_sombra"])
+                fbx = bol["faixa_box"]
+                bx = fx.cola(quadro, fimg, (fbx[0] + fbx[2]) / 2, fbx[1] - sp_ + fimg.height / 2, 1.0, 1 - sai_f)
+                if bx:
+                    textos.append(("faixa", t, fbx))
+            fal = 0.0
+            if b["tipo"] == "eu" and b.get("audio") == eu and b["de"] is not None:
+                ii = int((b["de"] + tl) * voz_hz)
+                fal = float(voz_niv[min(max(ii, 0), len(voz_niv) - 1)])
+            bo = fx.bolinha(np.asarray(Image.fromarray(qe).resize((bol["D"], bol["D"]), Image.LANCZOS))
+                            if qe.shape[0] != bol["D"] else qe, bol["D"], falando=fal, entrada=t / 0.3)
+            cxb, cyb = bol["centro"]
+            fx.cola(quadro, bo, cxb, cyb + 3)
+            textos.append(("bolinha", t, bol["box"]))
+
         # --- legenda
+        if final_on:
+            mostra_leg = False
         if mostra_leg and tr_ >= T_CAPA * 0.6:
             while idx_g < len(grupos) and grupos[idx_g][1][-1][1] < t - 0.05 and \
                     (idx_g + 1 < len(grupos) and grupos[idx_g + 1][1][0][0] <= t):
@@ -951,7 +1055,9 @@ def main():
                 g, ts = grupos[idx_g]
                 if ts[0][0] - 0.05 <= t <= ts[-1][1] + 0.25:
                     atual = max([i for i, (a0, _) in enumerate(ts) if a0 <= t] or [0])
-                    if tela == "vertical":
+                    if bol:
+                        lx, ly, larg = L.leg_x, bol["por_bloco"][k]["leg_y"], L.leg_larg   # fora de rosto e da bolinha
+                    elif tela == "vertical":
                         lx, ly, larg = L.leg_x, L.leg_y + int(60 * fx.suave(m)), L.leg_larg
                     else:                      # deitado: embaixo, fora do seu canto
                         a0, a1 = L.seguro[0], L.seguro[2]
@@ -963,8 +1069,11 @@ def main():
                         # original com legenda gravada: a sua sobe pra não brigar com a dele
                         ly = int(L.H * 0.72)              # acima da tarja e da legenda gravada do original
                         lx, larg = (a0 + a1) // 2, min(a1 - a0 - 40, 1200)
-                    img = fx.legenda(g, atual, larg, 86 if tela == "vertical" else 74, t - ts[atual][0])
-                    if img.width > larg:                 # palavra comprida: encolhe pra não sair da zona segura
+                    if bol:
+                        img = fx.legenda_fixa(g, atual, TAM_LEG_BOL, t - ts[atual][0])
+                    else:
+                        img = fx.legenda(g, atual, larg, 86 if tela == "vertical" else 74, t - ts[atual][0])
+                    if img.width > larg and not bol:                 # palavra comprida: encolhe pra não sair da zona segura
                         img = img.resize((larg, max(int(img.height * larg / img.width), 1)), Image.LANCZOS)
                     hh, ww = img.height, img.width
                     ly = min(ly, L.seguro[3] - hh / 2 - 4)     # nunca desce pra descrição do app
@@ -973,7 +1082,9 @@ def main():
                     def bate(c1, c2):
                         return not (c1[2] < c2[0] or c2[2] < c1[0] or c1[3] < c2[1] or c2[3] < c1[1])
                     teto = max(L.seguro[1], cb_y1 + 10)
-                    for cb in cards_bx:
+                    obst_leg = list(cards_bx) + ([bol["box"]] + [tuple(r) for r in bol["por_bloco"][k]["nucleo"]]
+                                                 if bol else [])
+                    for cb in obst_leg:
                         if bate(caixa_leg, cb):
                             if cb[1] - 16 - hh >= teto:              # cabe acima do cartão
                                 ly = cb[1] - 16 - hh / 2
@@ -984,6 +1095,9 @@ def main():
                                 leg_tapada.append(t)
                                 break
                             caixa_leg = (lx - ww / 2, ly - hh / 2, lx + ww / 2, ly + hh / 2)
+                    if ly is not None and bol and any(bate(caixa_leg, o) for o in obst_leg):
+                        ly = None                          # desviou e caiu em rosto ou na bolinha: não entra
+                        leg_tapada.append(t)
                     if ly is not None:
                         if b["tipo"] == "eu" and cfg.get("principal_tem_legenda"):
                             # fundo escuro atrás da sua legenda: não mistura com a legenda gravada do original
@@ -1030,10 +1144,21 @@ def main():
            "eventos": sorted(eventos), "seguro": L.seguro, "W": L.W, "H": L.H,
            "textos": [(k, round(t, 2), list(map(int, bx))) for k, t, bx in textos[::3]],
            "capa": cfg.get("capa", ""), "caixa": linhas_caixa, "plataformas": plataformas.lista(cfg),
-           "saidas": [os.path.relpath(s, raiz) for s in saidas], "capas": [os.path.relpath(s, raiz) for s in salvas]}
+           "saidas": [os.path.relpath(s, raiz) for s in saidas], "capas": [os.path.relpath(s, raiz) for s in salvas],
+           "legenda_trocas": legenda_trocas, "final": {"bloco": k_final, "t": t_final},
+           "bolinha": ({"box": bol["box"], "centro": bol["centro"], "D": bol["D"], "recorte": bol["recorte"],
+                        "nota": bol["nota"], "rostos": [list(map(int, r)) for r in bol["rostos"]],
+                        "rostos_bloco": [[list(map(int, r)) for r in pb["rostos"]] for pb in bol["por_bloco"]],
+                        "nucleo_bloco": [[list(map(int, r)) for r in pb["nucleo"]] for pb in bol["por_bloco"]],
+                        "faixa": bol["faixa_box"], "dy": bol["dy"], "avisos": bol["avisos"],
+                        "ui": bl.UI} if bol else None)}
     json.dump(reg, open(os.path.join(raiz, "render", "eventos.json"), "w"), ensure_ascii=False, indent=1)
     for s in saidas + salvas:
         print("ok", os.path.relpath(s, raiz))
+    if bol and saidas:
+        fl_ = bl.folha(saidas[0], os.path.join(raiz, "render", "conferencia_bolinha.jpg"), bol)
+        if fl_:
+            print("ok", os.path.relpath(fl_, raiz), "(olhe antes de postar: botões e textos do app desenhados por cima)")
     print(f"duração {DUR_TOTAL:.1f}s. Agora: python tools/medir.py {a.pasta}")
 
 

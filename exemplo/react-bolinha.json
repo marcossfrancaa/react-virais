@@ -1,0 +1,29 @@
+{
+ "titulo": "Exemplo: layout bolinha",
+ "nicho": "comportamento",
+ "idioma": "pt",
+ "tela": "vertical",
+ "layout": "bolinha",
+ "plataformas": ["tiktok", "youtube"],
+ "principal": "entrada/original.mp4",
+ "principal_tem_legenda": false,
+ "eu": "entrada/eu.mp4",
+ "reacao": [0.9, 1.4],
+ "etiqueta": "POLÊMICA",
+ "capa": "Trabalhar no domingo é normal?",
+ "caixa": ["TRABALHAR NO DOMINGO", "É NORMAL?"],
+ "abertura": [[12.0, 14.8]],
+ "escolha": {"lados": ["É normal", "Não é normal"], "viral": "corte com muitas visualizações e comentários dos dois lados",
+             "publicado": "2026-12-01", "atemporal": true, "modelo": "react de comportamento que mais comentou no perfil"},
+ "comentario_fixado": "E você: trabalharia no domingo ou recusaria?",
+ "roteiro": [
+  {"clipe": [14.8, 21.0]},
+  {"eu": [2.0, 9.0], "texto": "Olha o que ele não contou: quem trabalha no domingo tem direito a folga em outro dia.",
+   "funcao": "contexto", "selo": "FATO",
+   "cartao": {"titulo": "O QUE A LEI DIZ", "texto": "Descanso semanal de 24 horas, de preferência no domingo.",
+              "fonte": "CLT, art. 67", "em": 1.0, "ate": 4.5}},
+  {"clipe": [21.0, 27.0]},
+  {"eu": [10.0, 14.0], "texto": "E você: trabalharia no domingo ou recusaria?", "funcao": "provoca",
+   "pergunta": {"texto": "E você: trabalharia no domingo ou recusaria?", "lados": ["TRABALHARIA", "RECUSARIA"], "em": 0.3}}
+ ]
+}

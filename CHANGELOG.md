@@ -1,5 +1,19 @@
 # Mudanças
 
+## 2026.12.27.1
+Layout novo em pé: **original em tela cheia e você numa bolinha** (`"layout": "bolinha"`), com tudo medido pelo programa.
+- **Rosto achado no vídeo** (`tools/rosto.py`, detector de rosto do OpenCV, grátis e no PC): o recorte da bolinha sai do seu rosto medido na gravação inteira (cabeça inteira, folga em cima, um pouco de ombro, centralizado) e fica parado. A gravação entra como é, sem fundo inventado.
+- **Bolinha de tamanho fixo num canto livre** (`tools/bolinha.py`): fora dos rostos do original, da faixa, da legenda e das áreas do TikTok e do Shorts; o mesmo lugar o vídeo todo. Não coube: outro lado, linha própria embaixo da faixa, reenquadra; se ainda não der, o render para e diz o motivo.
+- **Faixa de telejornal genérica**: etiqueta vermelha (`"etiqueta"`) e faixa branca opaca com a pergunta, contorno escuro, respiro igual, pergunta inteira desde o 1º quadro; o original desce pra faixa nunca cortar testa.
+- **Nada em cima de rosto**: cartão, nota, selo e pergunta só na área sem rosto de cada trecho; legenda nunca nos olhos ou na boca.
+- **Fechamento**: a pergunta final fica sozinha (original escurece, some o resto), com você na bolinha; botões só com as duas respostas da própria pergunta; nada depois dela.
+- **Legenda de tamanho fixo** com quebra por sentido; a grafia vem do seu `texto` (corrige o que o whisper ouviu errado); `render/legenda.txt` pra conferir.
+- **Sistema visual único**: fonte Archivo Black / Archivo (licença livre, em `fontes/`), cantos, contorno e sombra iguais em faixa, etiqueta, legenda, bolinha e pergunta.
+- `render/conferencia_bolinha.jpg`: quadros com os botões e textos do app por cima.
+- `medir.py`: bolinha no lugar, rosto na bolinha (30% a 62%), nada em cima de rosto, nada depois da pergunta final, respostas da pergunta final (reprova concordo/discordo e selos como botão), pergunta com dois lados, legenda conferida.
+- Correção: o whisper falhava com versões novas do pacote `av`; agora recebe o áudio direto.
+- Pergunta aberta sem `lados` não inventa mais CONCORDO/DISCORDO nem usa selos como botões.
+
 ## 2026.12.22.1
 - **Pergunta do meio e convite no ponto certo** (novo `referencias/cta-inscricao.md`): com métricas, a pergunta do meio (e um convite pra seguir, se houver) entra um pouco antes da duração média do perfil, num trecho sem queda. Convite sempre prometendo o que vem, nunca "ajuda o canal".
 - `medir.py`: aviso novo "convite com promessa".

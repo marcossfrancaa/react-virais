@@ -27,3 +27,6 @@ sons_teste/
 *.m4a
 aprendizados/*
 !aprendizados/_modelo.md
+
+# modelo de rosto: baixado na 1ª vez pelo tools/rosto.py
+rosto/

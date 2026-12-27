@@ -89,9 +89,16 @@ def audio(arq, ini=0.0, dur=None):
     return x.copy()
 
 
+# recorte fixo por arquivo (x0, y0, lado): usado na bolinha, sai da medida do rosto (tools/rosto.py)
+RECORTE = {}
+
+
 def quadros(arq, ini, dur, W, H, cx=0.5, cy=0.5):
-    """Gera quadros RGB (H, W, 3) do trecho, já cobrindo W x H (sem barra preta), cortado em (cx, cy)."""
-    vf = (f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,"
+    """Gera quadros RGB (H, W, 3) do trecho, já cobrindo W x H (sem barra preta), cortado em (cx, cy).
+    Se o arquivo tem recorte fixo (RECORTE), corta ele antes, sem preencher nada."""
+    rc = RECORTE.get(arq)
+    pre = f"crop={rc[2]}:{rc[2]}:{rc[0]}:{rc[1]}," if rc else ""
+    vf = pre + (f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,"
           f"crop={W}:{H}:'min(max(iw*{cx}-{W}/2,0),iw-{W})':'min(max(ih*{cy}-{H}/2,0),ih-{H})',setsar=1")
     cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{ini:.3f}", "-t", f"{dur:.3f}", "-i", arq,
            "-vf", vf, "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
@@ -137,11 +144,35 @@ _FONTES_GROSSAS = [
 _cache = {}
 
 
+# fontes da skill (licença livre, OFL, em fontes/): títulos, legenda e etiquetas em Archivo Black;
+# texto menor (fato do cartão, fonte, chamada) em Archivo ExtraBold. Acentos do português completos.
+_PASTA_FONTES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fontes")
+FONTE_TITULO = os.path.join(_PASTA_FONTES, "ArchivoBlack-Regular.ttf")
+FONTE_TEXTO = os.path.join(_PASTA_FONTES, "Archivo-VF.ttf")
+
+
+def fonte_texto(tam, peso=800):
+    """Archivo (variável) no peso pedido, pra texto menor. Sem o arquivo, cai na fonte grossa."""
+    from PIL import ImageFont
+    chave = ("texto", tam, peso)
+    if chave not in _cache:
+        if os.path.exists(FONTE_TEXTO):
+            f = ImageFont.truetype(FONTE_TEXTO, tam)
+            try:
+                f.set_variation_by_axes([peso, 100])
+            except Exception:
+                pass
+            _cache[chave] = f
+        else:
+            _cache[chave] = fonte(tam)
+    return _cache[chave]
+
+
 def fonte(tam, arquivo=None):
     from PIL import ImageFont
     chave = (tam, arquivo)
     if chave not in _cache:
-        for f in ([arquivo] if arquivo else []) + [os.environ.get("REACT_FONTE")] + _FONTES_GROSSAS:
+        for f in ([arquivo] if arquivo else []) + [os.environ.get("REACT_FONTE"), FONTE_TITULO] + _FONTES_GROSSAS:
             if f and os.path.exists(f):
                 _cache[chave] = ImageFont.truetype(f, tam)
                 break
