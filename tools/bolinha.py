@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 import efeitos as fx
 import rosto
@@ -22,6 +22,7 @@ DIAM = 260                      # tamanho fixo da bolinha (px num vídeo 1080x19
 TOPO_FAIXA = 252                # logo abaixo das abas do app (zona segura começa em 240)
 LARG_FAIXA = 780
 # áreas do app (TikTok e Shorts somados) num vídeo 1080x1920: nada de texto ou bolinha aqui
+ZOOM_MAX = 1.18               # quanto o original pode aproximar pra faixa não cortar testa
 MIN_CARTAO = 170              # menor altura em que cartão, nota e pergunta ainda leem no celular
 UI = [("abas e busca", (0, 0, 1080, 240)),
       ("botões da direita", (920, 700, 1080, 1720)),
@@ -147,13 +148,26 @@ def prepara(cfg, L, blocos, principal, eu, w0, h0, reacao, mapa):
         topo = min((b[1] for b in principais), default=Hp)
         # 1º: bolinha ao lado do rosto (o original só desce o que a faixa pedir);
         # 2º: "cabeçalho": o original desce mais e a bolinha ganha uma linha própria embaixo da faixa
+        tentativas_z = []
         for modo in ("lado", "cabecalho"):
             alvo = faixa_box[3] + 26 if modo == "lado" else faixa_box[3] + 16 + 2 * R + 14
-            dy = max(0, int(alvo - topo))
+            # 1º aproxima o original (até ZOOM_MAX, ancorado em cima e centrado no rosto): o rosto desce sozinho;
+            # o que faltar, o original desce e o topo é estendido com o fundo do próprio vídeo (nunca barra lisa).
+            # Se a aproximação empurrar o rosto pra cima da bolinha, tenta menos zoom.
+            zmax = min(ZOOM_MAX, alvo / topo) if alvo > topo and topo > 30 else 1.0
+            tentativas_z += [(modo, alvo, z_) for z_ in dict.fromkeys([zmax, 1 + (zmax - 1) / 2, 1.0])]
+        for modo, alvo, z in tentativas_z:
+            zx0 = 0.0
+            if z > 1.001:
+                cxf = float(np.median([(b_[0] + b_[2]) / 2 for b_ in principais])) if principais else Wp / 2
+                zx0 = min(max(cxf - Wp / (2 * z), 0), Wp - Wp / z)
+            rz = [((a - zx0) * z, b * z, (c - zx0) * z, d * z) for a, b, c, d in rp0]
+            topo_z = min((b_[1] for b_, o_ in zip(rz, rp0) if o_ in principais), default=Hp)
+            dy = max(0, int(alvo - topo_z))
             if dy > Hp * 0.26:
                 motivo = f"o rosto do original fica alto demais (precisaria descer {dy}px)"
                 continue
-            rp = [(a, b + dy, c, d + dy) for a, b, c, d in rp0]
+            rp = [(a, b + dy, c, d + dy) for a, b, c, d in rz]
             proib = [("rosto do original", b) for b in rp] + [("faixa", faixa_box), ("legenda", leg_box)] + UI
             lugar = bc.get("lugar")
             cand = []
@@ -186,6 +200,9 @@ def prepara(cfg, L, blocos, principal, eu, w0, h0, reacao, mapa):
             if modo == "cabecalho":
                 avisos.append(f"rosto do original grande pra bolinha caber do lado: o original desceu {dy}px e a "
                               "bolinha ficou numa linha embaixo da faixa")
+            if dy:
+                avisos.append(f"o topo do original foi estendido {dy}px com o fundo do próprio vídeo (confira a emenda "
+                              "na folha de conferência)")
             cx, cy = achou
             bol_box = (int(cx - D / 2), int(cy - D / 2), int(cx + D / 2), int(cy + D / 2))
             # por bloco: onde o rosto está NAQUELE trecho (o original muda de enquadramento ao longo do vídeo)
@@ -205,6 +222,14 @@ def prepara(cfg, L, blocos, principal, eu, w0, h0, reacao, mapa):
                 lv = max(livres, key=lambda z: z[1] - z[0]) if livres else None
                 if lv and lv[1] - lv[0] < MIN_CARTAO:
                     lv = None
+                cede = False
+                if lv is None:
+                    # sem lugar embaixo do rosto: o cartão entra NO LUGAR DA FAIXA (ela sai enquanto ele aparece),
+                    # acima do rosto e da bolinha
+                    teto_r = min([o[1] for o in obst] + [L.seguro[3]])
+                    alt_ = (L.seguro[1] + 6, int(teto_r) - 12)
+                    if alt_[1] - alt_[0] >= MIN_CARTAO:
+                        lv, cede = alt_, True
                 ly = None
                 # a legenda pode passar no queixo/pescoço, nunca nos olhos e na boca: usa o rosto "de dentro"
                 nucleo = [(o[0] + (o[2] - o[0]) * 0.08, o[1] + (o[3] - o[1]) * 0.21, o[2] - (o[2] - o[0]) * 0.08,
@@ -216,21 +241,26 @@ def prepara(cfg, L, blocos, principal, eu, w0, h0, reacao, mapa):
                     if not any(_bate(c_, o) for o in nucleo):
                         ly = y
                         break
-                return lv, ly
+                return lv, ly, cede
             por_bloco, falta = [], []
+            # a pergunta final fica sozinha por cima do original escurecido: não precisa de lugar sem rosto
+            k_ult_pergunta = max([i for i, b_ in enumerate(blocos) if b_["tipo"] == "eu" and
+                                  (b_["item"].get("pergunta") or b_["item"].get("veredito"))] or [-1])
             for kb, b_ in enumerate(blocos):
                 trs = trecho_do_bloco(b_)
                 rb = [r for t_, r in r_t if t_ is None or any(a - 0.3 <= t_ <= z + 0.3 for a, z in trs)] if trs else []
-                rbp = [(a, b + dy, c, d + dy) for a, b, c, d in _rostos_px(rb, w0, h0, Wp, Hp, pcx, pcy, mapa)]
-                lv, ly = zona(rbp)
+                rbp = [((a - zx0) * z, b * z + dy, (c - zx0) * z, d * z + dy)
+                       for a, b, c, d in _rostos_px(rb, w0, h0, Wp, Hp, pcx, pcy, mapa)]
+                lv, ly, cede = zona(rbp)
                 it_ = b_["item"]
-                if lv is None and any(it_.get(c_) for c_ in ("cartao", "nota", "pergunta", "veredito")):
+                if lv is None and kb != k_ult_pergunta and any(it_.get(c_) for c_ in ("cartao", "nota", "pergunta", "veredito")):
                     falta.append(f"bloco {kb + 1}: sem lugar sem rosto pro cartão/nota/pergunta")
                 if ly is None and b_["tipo"] in ("clipe", "eu"):
                     falta.append(f"bloco {kb + 1}: a legenda cairia no rosto")
                 nuc = [(o[0] + (o[2] - o[0]) * 0.08, o[1] + (o[3] - o[1]) * 0.21, o[2] - (o[2] - o[0]) * 0.08,
                         o[3] - (o[3] - o[1]) * 0.17) for o in rbp]
-                por_bloco.append({"livre": lv, "leg_y": ly if ly is not None else L.leg_y, "rostos": rbp, "nucleo": nuc})
+                por_bloco.append({"livre": lv, "leg_y": ly if ly is not None else L.leg_y, "rostos": rbp, "nucleo": nuc,
+                                  "faixa_cede": cede})
             if falta:
                 motivo = "; ".join(falta[:3])
                 motivos.append(motivo)
@@ -242,10 +272,36 @@ def prepara(cfg, L, blocos, principal, eu, w0, h0, reacao, mapa):
             return {"D": D, "R": R, "recorte": recorte, "nota": nota, "pcx": pcx, "pcy": pcy, "dy": dy,
                     "faixa": faixa_img, "faixa_sombra": sp, "faixa_box": faixa_box, "etiqueta": etiqueta,
                     "faixa_linhas": faixa_linhas, "centro": (cx, cy), "box": bol_box, "livre": livre,
-                    "rostos": rp, "avisos": avisos, "modo": modo, "leg_y": leg_y, "leg_livre": leg_livre, "por_bloco": por_bloco}
+                    "rostos": rp, "avisos": avisos, "modo": modo, "leg_y": leg_y, "leg_livre": leg_livre, "por_bloco": por_bloco,
+                    "zoom": (z, zx0)}
     motivos.append(motivo)
     sys.exit(f"bolinha: não coube sem cobrir rosto ou texto ({'; '.join(dict.fromkeys(m for m in motivos if m))}). Saídas: escolher outro trecho do original, "
              'informar "bolinha": {"lugar": [x, y]} ou um original com mais espaço em volta do rosto.')
+
+
+def estende_topo(rp, dy):
+    """Original desce dy px e o espaço de cima é preenchido com o FUNDO DO PRÓPRIO VÍDEO: o topo espelhado,
+    bem borrado e escurecido aos poucos pra cima, com a emenda dissolvida. Nunca barra lisa."""
+    H, W = rp.shape[:2]
+    if dy <= 0:
+        return rp
+    alt = min(H, max(dy + 80, 160))
+    faixa = Image.fromarray(np.ascontiguousarray(rp[:alt][::-1]))
+    peq = faixa.resize((max(W // 8, 2), max(alt // 8, 2)), Image.BILINEAR).filter(ImageFilter.GaussianBlur(3))
+    ext = np.asarray(peq.resize((W, alt), Image.BICUBIC)).astype(np.float32)
+    ext = ext[alt - dy - 80 if alt - dy - 80 > 0 else 0:][:dy + 80]
+    if ext.shape[0] < dy + 80:
+        ext = np.concatenate([np.repeat(ext[:1], dy + 80 - ext.shape[0], axis=0), ext])
+    luz = np.linspace(0.62, 0.9, dy + 80)[:, None, None]
+    ext = ext * luz
+    out = np.empty_like(rp)
+    out[dy:] = rp[:H - dy]
+    out[:dy] = ext[:dy].astype(np.uint8)
+    # emenda: 80 px em que o vídeo aparece aos poucos por cima da extensão
+    k = np.linspace(0, 1, 80)[:, None, None] ** 1.5
+    a, b = dy, min(dy + 80, H)
+    out[a:b] = (rp[:b - a].astype(np.float32) * k[:b - a] + ext[dy:dy + (b - a)] * (1 - k[:b - a])).astype(np.uint8)
+    return out
 
 
 def nivel_voz(arq):

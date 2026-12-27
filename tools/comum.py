@@ -168,6 +168,23 @@ def fonte_texto(tam, peso=800):
     return _cache[chave]
 
 
+def fonte_cond(tam, peso=900, largura=78):
+    """Archivo condensada (variável): título grande que cabe na largura do celular."""
+    from PIL import ImageFont
+    chave = ("cond", tam, peso, largura)
+    if chave not in _cache:
+        if os.path.exists(FONTE_TEXTO):
+            f = ImageFont.truetype(FONTE_TEXTO, tam)
+            try:
+                f.set_variation_by_axes([peso, largura])
+            except Exception:
+                pass
+            _cache[chave] = f
+        else:
+            _cache[chave] = fonte(tam)
+    return _cache[chave]
+
+
 def fonte(tam, arquivo=None):
     from PIL import ImageFont
     chave = (tam, arquivo)

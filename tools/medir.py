@@ -281,6 +281,40 @@ def main():
     r(AVISO if trocas else OK, "legenda conferida", (f"{len(trocas)} palavra(s) do whisper trocadas pelo seu texto; "
       "confira render/legenda.txt") if trocas else "texto da legenda em render/legenda.txt")
 
+    # ---- tela cheia: nada de barra lisa (preta ou de uma cor só) sobrando em cima, embaixo ou dos lados
+    def barra_lisa(arq, n=10):
+        dur_ = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", arq],
+                                    capture_output=True, text=True).stdout.strip() or 0)
+        piores = []
+        t_fim = (reg.get("final") or {}).get("t")
+        for i in range(n):
+            t = dur_ * (i + 0.5) / n
+            if t_fim is not None and (reg.get("bolinha") and t >= t_fim - 0.1):
+                continue                     # fechamento: o original escurece de propósito atrás da pergunta
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", arq, "-frames:v", "1", "-vf",
+                                  "scale=270:-2,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+            if not raw:
+                continue
+            a_ = np.frombuffer(raw, np.uint8)
+            w_ = 270
+            h_ = len(a_) // w_
+            img = a_[:h_ * w_].reshape(h_, w_).astype(np.float32)
+            for eixo, nome in ((1, "linhas"), (0, "colunas")):
+                lisa = (img.std(axis=eixo) < 2.2)
+                run = mx = 0
+                for v in lisa:
+                    run = run + 1 if v else 0
+                    mx = max(mx, run)
+                tam = mx / (h_ if eixo == 1 else w_)
+                if tam > 0.03:
+                    piores.append((round(t, 1), nome, round(tam * 100)))
+        return piores
+    lisas = []
+    for s_ in saidas[:1]:
+        lisas = barra_lisa(s_)
+    r(FALHA if lisas else OK, "tela cheia", (f"barra lisa no vídeo (ex.: {lisas[0][0]}s, {lisas[0][2]}% da tela em "
+      f"{lisas[0][1]}): o original tem que cobrir a tela toda") if lisas else "o original cobre a tela toda, sem barra lisa")
+
     # ---- volume
     for s in saidas:
         p = os.path.basename(s).split("_")[1].split(".")[0]

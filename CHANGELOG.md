@@ -1,5 +1,15 @@
 # Mudanças
 
+## 2026.12.27.2
+Correções no layout bolinha achadas olhando os quadros no tamanho do celular.
+- **Tela cheia, sem parte preta**: o original cobre 1080x1920 do primeiro ao último quadro (zoom leve pelo rosto, depois o topo estendido com o fundo do próprio vídeo, emenda suave). Nunca barra lisa.
+- `medir.py`: "tela cheia" reprova barra lisa (preta ou de qualquer cor) em qualquer quadro antes da pergunta final.
+- **Faixa maior**: etiqueta e pergunta na maior letra que cabe na zona segura, com fonte condensada; a faixa está inteira já no 1º quadro (é a capa).
+- **Cartão no lugar da faixa** quando não há espaço sem tampar rosto: cartão largo e baixo, fato em 2 linhas medidas pela largura, fonte embaixo; a faixa sai e não volta piscando antes do fechamento.
+- **Pergunta final quebrada por sentido**: nunca uma palavra sozinha na linha, prefere quebrar antes de "ou" e depois de vírgula.
+- `"abertura_texto"` (e `"texto"` nos clipes): a fala do original entra com a grafia certa na legenda.
+- Bolinha um pouco mais fechada no rosto (cabeça inteira, menos sobra).
+
 ## 2026.12.27.1
 Layout novo em pé: **original em tela cheia e você numa bolinha** (`"layout": "bolinha"`), com tudo medido pelo programa.
 - **Rosto achado no vídeo** (`tools/rosto.py`, detector de rosto do OpenCV, grátis e no PC): o recorte da bolinha sai do seu rosto medido na gravação inteira (cabeça inteira, folga em cima, um pouco de ombro, centralizado) e fica parado. A gravação entra como é, sem fundo inventado.

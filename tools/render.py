@@ -126,7 +126,10 @@ def compila(cfg, raiz):
         # 1º quadro (sem tela crua e sem rebobinar)
         trechos = ab if isinstance(ab[0], (list, tuple)) else [ab]
         for a, b in trechos:
-            blocos.append({"tipo": "clipe", "t0": t, "dur": b - a, "de": a, "ate": b, "item": {"abertura": True}})
+            it_ab = {"abertura": True}
+            if cfg.get("abertura_texto"):              # o que o original fala na abertura (grafia da legenda)
+                it_ab["texto"] = cfg["abertura_texto"]
+            blocos.append({"tipo": "clipe", "t0": t, "dur": b - a, "de": a, "ate": b, "item": it_ab})
             t += b - a
             ult_fim = b
         ab = None
@@ -428,6 +431,7 @@ def main():
     pausas_img, n_pausa = {}, 0
     replay_img = fx.pilula("REPLAY 0.5x", 36, fundo=fx.PRETO)
     cartoes, carimbos, pontos, notas, selos_img = {}, {}, {}, {}, {}
+    cartoes_largos = {}
     selos_ate = []                     # placar: selos já mostrados até cada bloco
     LARG_PECA = 760 if tela == "vertical" else 900
     ENC_CAIXA = 0.35
@@ -810,11 +814,15 @@ def main():
                 arr = np.roll(arr, (dyf, dxf), axis=(0, 1))
         anc_p = 0.5
         rp, ox_p, oy_p = recorta(arr, px1 - px0, py1 - py0, anc_p)
-        if bol and bol["dy"]:
-            # o original desce o suficiente pra faixa não cortar testa; em cima fica a barra escura da faixa
-            quadro.paste(Image.fromarray(np.ascontiguousarray(rp[:L.H - bol["dy"]])), (0, bol["dy"]))
-            topo_ = np.linspace(10, 26, bol["dy"]).astype(np.uint8)[:, None, None] * np.ones((1, L.W, 3), np.uint8)
-            quadro.paste(Image.fromarray(topo_), (0, 0))
+        if bol and (bol["dy"] or bol["zoom"][0] > 1.001):
+            # faixa não pode cortar testa: o original aproxima (ancorado em cima) e, se ainda faltar, desce com o
+            # topo estendido pelo fundo do próprio vídeo. Tela sempre cheia, nunca barra lisa.
+            z_, zx_ = bol["zoom"]
+            if z_ > 1.001:
+                cw, ch = int(round(L.W / z_)), int(round(L.H / z_))
+                x_ = int(round(zx_))
+                rp = np.asarray(Image.fromarray(np.ascontiguousarray(rp[:ch, x_:x_ + cw])).resize((L.W, L.H), Image.LANCZOS))
+            quadro.paste(Image.fromarray(np.ascontiguousarray(bl.estende_topo(rp, bol["dy"]))), (0, 0))
         else:
             quadro.paste(Image.fromarray(np.ascontiguousarray(rp)), (px0, py0))
         final_on = t_final is not None and t >= t_final - 0.1 and k == k_final
@@ -928,6 +936,10 @@ def main():
                 _ = eventos_circ
             if k in cartoes and not final_on:
                 c = cartoes[k]
+                if bol and bol["por_bloco"][k].get("faixa_cede"):
+                    cc = it["cartao"]
+                    c = cartoes_largos.get(k) or cartoes_largos.setdefault(
+                        k, fx.cartao_largo(cc["titulo"], cc["texto"], cc.get("fonte", ""), L.seguro[2] - L.seguro[0] - 48))
                 tc = it["cartao"].get("em", 0.6)
                 ate = it["cartao"].get("ate", b["dur"] - 0.2)
                 if tc <= tl <= ate:
@@ -1027,9 +1039,13 @@ def main():
         # --- bolinha: faixa de cima e você (layout bolinha)
         if bol:
             sai_f = fx.suave((t - t_final) / 0.3) if final_on else 0.0
+            if bol["por_bloco"][k].get("faixa_cede") and b["tipo"] == "eu":
+                cn_ = cartao_na_tela(k, b, tl, t_rep)                  # cartão no lugar da faixa
+                if k_final is not None and k == k_final - 1 and k in cartoes and tl >= it["cartao"].get("em", 0.6):
+                    cn_ = max(cn_, fx.suave((tl - it["cartao"].get("em", 0.6) + 0.3) / 0.3))   # não volta antes do fim
+                sai_f = max(sai_f, cn_)
             if sai_f < 0.999:
-                fimg, sp_ = fx.faixa_tv(bol["etiqueta"], bol["faixa_linhas"], bl.LARG_FAIXA, prog=t / 0.35) \
-                    if t < 0.4 else (bol["faixa"], bol["faixa_sombra"])
+                fimg, sp_ = bol["faixa"], bol["faixa_sombra"]      # inteira desde o 1º quadro (é a capa)
                 fbx = bol["faixa_box"]
                 bx = fx.cola(quadro, fimg, (fbx[0] + fbx[2]) / 2, fbx[1] - sp_ + fimg.height / 2, 1.0, 1 - sai_f)
                 if bx:

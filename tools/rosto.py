@@ -87,7 +87,7 @@ def tempos_de(trechos, passo=0.5, maximo=80):
     return ts
 
 
-def recorte_bolinha(arq, trechos, w0, h0, folga=2.05):
+def recorte_bolinha(arq, trechos, w0, h0, folga=1.85):
     """Recorte QUADRADO e FIXO da sua gravação pra bolinha: cabeça inteira, folga em cima e um pouco de ombro,
     centralizado. Volta (x0, y0, lado) em pixels da gravação, a nota do rosto e avisos.
     Nunca inventa fundo: se o rosto está perto da borda, o recorte encosta na borda e avisa."""
@@ -103,7 +103,7 @@ def recorte_bolinha(arq, trechos, w0, h0, folga=2.05):
     # quanto você se mexe (10% a 90%): o recorte cresce pra cabeça não sair dele
     dx = float(np.percentile(cx, 90) - np.percentile(cx, 10))
     dyy = float(np.percentile(cy, 90) - np.percentile(cy, 10))
-    lado = max(fh * folga, fh * folga * 0.8 + max(dx, dyy))
+    lado = min(max(fh * folga, fh * folga * 0.8 + max(dx, dyy)), fh * folga * 1.12)
     if lado > min(w0, h0):
         lado = float(min(w0, h0))
         avisos.append("seu rosto está muito perto da câmera ou você se mexe muito: a bolinha usa a gravação "

@@ -204,8 +204,18 @@ Tudo aqui é medido pelo programa (`tools/rosto.py` + `tools/bolinha.py`), não 
   respiro igual em cima e embaixo, contorno escuro nas duas peças. A pergunta está inteira desde o 1º quadro
   (só a etiqueta entra deslizando). Nunca nome, cor ou logo de emissora. O original desce o necessário pra
   faixa nunca cortar testa.
+- **Tela cheia, sem parte preta**: o original preenche 1080x1920 do 1º ao último quadro. Na ordem: zoom
+  leve (até 18%) e reposiciona pelo rosto; se ainda sobrar em cima, o topo é estendido com o fundo do
+  próprio vídeo (espelhado, desfocado, emenda suave); a faixa sobe até o limite da zona segura. Barra lisa
+  (preta ou de qualquer cor) é FALHA no `medir.py`. Isso não vale pra sua gravação na bolinha, que entra
+  como é.
+- **Faixa grande**: letra da etiqueta e da pergunta na maior que couber na largura da zona segura (fonte
+  condensada), pergunta inteira desde o 1º quadro.
+- **Cartão no lugar da faixa**: se o cartão não cabe sem tampar rosto, ele entra largo e baixo no lugar da
+  faixa (a faixa sai e volta), com o fato em até 2 linhas e a fonte embaixo.
 - **Abertura**: no layout bolinha, a abertura é o auge do original já com a faixa e a bolinha (sem tela crua
-  e sem rebobinar).
+  e sem rebobinar). O que o original fala na abertura vai em `"abertura_texto"`, pra legenda sair com a
+  grafia certa; nos clipes, o mesmo com `"texto"`.
 - **Nada em cima de rosto**: cartão, nota, selo e pergunta entram só na área sem rosto *daquele trecho*;
   a legenda nunca passa nos olhos ou na boca. Bloco sem lugar pra cartão: o render para e diz qual.
 - **Legenda de tamanho fixo** (nunca encolhe): quem quebra é o agrupamento, por sentido (pontuação fecha o
@@ -214,7 +224,7 @@ Tudo aqui é medido pelo programa (`tools/rosto.py` + `tools/bolinha.py`), não 
   errado, vale o texto). O texto inteiro sai em `render/legenda.txt` pra conferir antes de postar.
 - **Fechamento**: a última pergunta (`pergunta` no último bloco seu) fica **sozinha**: o original escurece,
   somem faixa, legenda, selo, carimbo e pausa, e você fica na bolinha. Ela é a sua última fala, no molde
-  "E você, faria X ou deixaria como está?". Botões só se forem as duas respostas da própria pergunta
+  "E você, faria X ou deixaria como está?", quebrada por sentido (nunca uma palavra sozinha na linha). Botões só se forem as duas respostas da própria pergunta
   (`"lados": ["FARIA", "DEIXARIA"]`); nada de concordo/discordo solto. Nada de fala sua depois dela.
 - Saídas extras: `render/conferencia_bolinha.jpg` (quadros com os botões e textos do app desenhados por
   cima, os rostos medidos e a bolinha: olhe antes de entregar) e os avisos do render.

@@ -16,7 +16,7 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from comum import fonte, fonte_texto
+from comum import fonte, fonte_cond, fonte_texto
 
 AMARELO = (255, 212, 0)          # 0xFFD400, o amarelo aprovado
 VERMELHO = (235, 30, 45)
@@ -84,6 +84,49 @@ def quebra(texto, n_max=18):
     if atual:
         linhas.append(atual)
     return linhas
+
+
+_FRACAS_Q = {"a", "o", "as", "os", "e", "é", "de", "do", "da", "dos", "das", "em", "no", "na", "nos", "nas", "um",
+             "uma", "que", "se", "pra", "para", "por", "com", "sem", "ao", "à", "mas", "ou", "nem", "seu", "sua",
+             "the", "a", "an", "of", "to", "in", "and", "or", "y", "el", "la", "con", "como"}
+
+
+def quebra_sentido(texto, n_max=18, n_linhas=None):
+    """Quebra por sentido: linhas equilibradas, nenhuma palavra sozinha na última linha, e linha não termina
+    em palavra fraca ("de", "ou", "como"...) se der pra evitar. Testa todas as divisões e fica com a melhor."""
+    ws = texto.split()
+    if not ws:
+        return []
+    n = len(ws)
+    melhor = None
+
+    def custo(lins):
+        lens = [len(" ".join(l)) for l in lins]
+        if max(lens) > n_max:
+            return 1e9
+        c = (max(lens) - min(lens)) * 0.6 + len(lins) * 4
+        for i, l in enumerate(lins):
+            if len(l) == 1 and len(lins) > 1:
+                c += 14
+            if i < len(lins) - 1 and l[-1].lower().strip(",.:;!?") in _FRACAS_Q:
+                c += 9
+            if i < len(lins) - 1 and l[-1][-1:] in ",.:;":
+                c -= 3                     # quebra boa: depois de vírgula ou dois-pontos
+            if i > 0 and l[0].lower() in ("ou", "or", "o", "mas", "but", "pero"):
+                c -= 5                     # quebra boa: antes do "ou" (cada lado da escolha numa linha)
+        return c
+    from itertools import combinations
+    ks = [n_linhas] if n_linhas else range(1, min(n, 5) + 1)
+    for k in ks:
+        for cortes in combinations(range(1, n), k - 1):
+            idx = (0,) + cortes + (n,)
+            lins = [ws[idx[i]:idx[i + 1]] for i in range(k)]
+            c = custo(lins)
+            if melhor is None or c < melhor[0]:
+                melhor = (c, lins)
+    if melhor is None or melhor[0] >= 1e9:
+        return quebra(texto, n_max)
+    return [" ".join(l) for l in melhor[1]]
 
 
 # ------------------------------------------------------------------ peças
@@ -326,6 +369,51 @@ def cartao(titulo, texto, fonte_txt, largura):
     if fonte_txt:
         d.text((pad, y + 6), "Fonte: " + fonte_txt, font=fs, fill=(90, 90, 90))
     return img
+
+
+def cartao_largo(titulo, texto, fonte_txt, largura=780):
+    """Cartão baixo e largo (pro lugar da faixa): título numa etiqueta amarela, o fato em até 2 linhas e a
+    fonte embaixo. Mesmo sistema visual (cantos, contorno escuro, sombra)."""
+    pad = 22
+    ft, fs = fonte(32), fonte_texto(22, 700)
+    tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
+    # o fato em 2 linhas, na maior letra que couber (medida de verdade, não por número de letras)
+    ws = texto.split()
+    for tam_ in range(38, 25, -1):
+        fx_ = fonte_texto(tam_, 800)
+        melhor = None
+        for i in range(1, len(ws)):              # melhor corte em 2 linhas pela largura medida e pelo sentido
+            l1, l2 = " ".join(ws[:i]), " ".join(ws[i:])
+            w1, w2 = tmp.textbbox((0, 0), l1, font=fx_)[2], tmp.textbbox((0, 0), l2, font=fx_)[2]
+            if max(w1, w2) > largura - 2 * pad:
+                continue
+            c = abs(w1 - w2) + (400 if ws[i - 1].lower().strip(",.") in _FRACAS_Q else 0) - (300 if ws[i - 1][-1] in ".,:;" else 0)
+            if melhor is None or c < melhor[0]:
+                melhor = (c, [l1, l2])
+        if melhor:
+            linhas = melhor[1]
+            break
+    else:
+        fx_ = fonte_texto(26, 800)
+        linhas = quebra(texto, 50)
+    ta, _ = _altura_maiusc(ft)
+    xa, xh = _altura_maiusc(fx_)
+    eh = int(ta * 1.9)
+    passo = int(xa * 1.35)
+    h = pad + eh + 14 + passo * len(linhas) + (int(fs.size * 1.6) if fonte_txt else 0) + pad // 2
+    img = Image.new("RGBA", (largura, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, largura - 1, h - 1], radius=CANTO, fill=BRANCO + (255,), outline=ESCURO + (255,), width=CONTORNO)
+    tw = tmp.textbbox((0, 0), titulo.upper(), font=ft)[2] + 36
+    d.rounded_rectangle([pad, pad, pad + tw, pad + eh], radius=10, fill=AMARELO + (255,))
+    _txt_meio(d, pad + tw / 2, pad + eh / 2, titulo.upper(), ft, PRETO)
+    y = pad + eh + 14
+    for ln in linhas:
+        d.text((pad, y + xa), ln, font=fx_, fill=PRETO, anchor="ls")
+        y += passo
+    if fonte_txt:
+        d.text((pad, y + int(fs.size * 1.1)), "Fonte: " + fonte_txt, font=fs, fill=(90, 92, 98), anchor="ls")
+    return _sombra(img, desl=6, raio=8)[0]
 
 
 def carimbo(texto, tam=120, cor=VERMELHO):
@@ -629,26 +717,27 @@ def _altura_maiusc(f):
     return b2[3] - b1[1], b2[3] - b2[1]
 
 
-def faixa_tv(etiqueta, linhas, largura, prog=1.0, tam_max=66, tam_min=44):
+def faixa_tv(etiqueta, linhas, largura, prog=1.0, tam_max=100, tam_min=48):
     """Faixa de telejornal genérica (nenhuma marca de emissora): etiqueta vermelha curta com letra branca
     e, embaixo, faixa branca opaca com a pergunta em preto grosso, 1 ou 2 linhas, respiro igual em cima e
     embaixo. Contorno escuro nas duas peças. A pergunta está inteira desde o 1º quadro; só a etiqueta entra
     deslizando (prog 0 -> 1). Volta (imagem RGBA, deslocamento da sombra)."""
     linhas = [l.upper() for l in linhas if l.strip()][:2]
-    pad_x = 30
+    pad_x = 38
     tam = tam_max
     while tam > tam_min:
-        f = fonte(tam)
+        f = fonte_cond(tam)
         tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
-        if all(tmp.textbbox((0, 0), l, font=f)[2] <= largura - 2 * pad_x - 2 * CONTORNO for l in linhas):
+        if all(tmp.textbbox((0, 0), l, font=f)[2] - tmp.textbbox((0, 0), l, font=f)[0]
+               <= largura - 2 * pad_x - 2 * CONTORNO - 12 for l in linhas):
             break
         tam -= 2
-    f = fonte(tam)
+    f = fonte_cond(tam)
     alt_acento, alt_h = _altura_maiusc(f)
     passo = int(alt_acento * 1.32)
     resp = int(alt_acento * 0.55)                      # respiro igual em cima e embaixo
     h_faixa = 2 * resp + passo * (len(linhas) - 1) + alt_acento + 2 * CONTORNO
-    fe = fonte(int(tam * 0.5))
+    fe = fonte(max(32, int(tam * 0.42)))
     ea, _ = _altura_maiusc(fe)
     et = (etiqueta or "").upper()
     tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
@@ -717,8 +806,8 @@ def pergunta_final(pergunta, lados, prog, largura, titulo="E VOCÊ?", chamada="R
     """Pergunta final sozinha na tela: etiqueta, a pergunta grande e, se houver, as DUAS respostas da própria
     pergunta como botões (nada de concordo/discordo solto). Sem placar, sem ponteiro, sem piscar."""
     pad = 34
-    linhas = quebra(pergunta.upper(), 18) if pergunta else []
-    fp = ajusta_fonte(linhas, largura - 2 * pad - 2 * CONTORNO, 66, 40)
+    linhas = quebra_sentido(pergunta.upper(), 19) if pergunta else []
+    fp = ajusta_fonte(linhas, largura - 2 * pad - 2 * CONTORNO, 70, 40)
     aa, ah = _altura_maiusc(fp)
     passo = int(aa * 1.3)
     lados = [str(x).upper() for x in (lados or [])][:2]
