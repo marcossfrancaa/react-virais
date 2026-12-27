@@ -371,49 +371,107 @@ def cartao(titulo, texto, fonte_txt, largura):
     return img
 
 
-def cartao_largo(titulo, texto, fonte_txt, largura=780):
-    """Cartão baixo e largo (pro lugar da faixa): título numa etiqueta amarela, o fato em até 2 linhas e a
-    fonte embaixo. Mesmo sistema visual (cantos, contorno escuro, sombra)."""
-    pad = 22
-    ft, fs = fonte(32), fonte_texto(22, 700)
+MIN_LETRA = 34      # menor letra legível no celular (px num quadro 1080x1920); o medir.py reprova abaixo disso
+MIN_FATO = 42       # menor letra do fato de um cartão
+
+
+def _corte_medido(ws, fnt, larg, n_max=3, estrito=False):
+    """Melhor quebra em até n_max linhas pela largura medida e pelo sentido (nenhuma linha acaba em palavra
+    fraca, prefere quebrar em pontuação, linhas parecidas)."""
+    from itertools import combinations
     tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
-    # o fato em 2 linhas, na maior letra que couber (medida de verdade, não por número de letras)
-    ws = texto.split()
-    for tam_ in range(38, 25, -1):
-        fx_ = fonte_texto(tam_, 800)
-        melhor = None
-        for i in range(1, len(ws)):              # melhor corte em 2 linhas pela largura medida e pelo sentido
-            l1, l2 = " ".join(ws[:i]), " ".join(ws[i:])
-            w1, w2 = tmp.textbbox((0, 0), l1, font=fx_)[2], tmp.textbbox((0, 0), l2, font=fx_)[2]
-            if max(w1, w2) > largura - 2 * pad:
+    mede = lambda t: tmp.textbbox((0, 0), t, font=fnt)[2]   # noqa: E731
+    melhor = None
+    for n in range(1, min(n_max, len(ws)) + 1):
+        for cortes in combinations(range(1, len(ws)), n - 1):
+            idx = (0,) + cortes + (len(ws),)
+            lin = [" ".join(ws[idx[a]:idx[a + 1]]) for a in range(n)]
+            larg_ = [mede(l) for l in lin]
+            if max(larg_) > larg:
                 continue
-            c = abs(w1 - w2) + (400 if ws[i - 1].lower().strip(",.") in _FRACAS_Q else 0) - (300 if ws[i - 1][-1] in ".,:;" else 0)
+            c = n * 120 + (max(larg_) - min(larg_)) * 0.3
+            if estrito and any(ws[idx[a] - 1].lower().strip(",.:;") in _FRACAS_Q or idx[a + 1] - idx[a] == 1
+                               for a in range(1, n)):
+                continue
+            for a in range(1, n):
+                ult = ws[idx[a] - 1]
+                if ult.lower().strip(",.:;") in _FRACAS_Q:
+                    c += 400
+                if ult[-1] in ".,:;":
+                    c -= 150
+                if idx[a + 1] - idx[a] == 1:
+                    c += 500                        # palavra sozinha na linha
             if melhor is None or c < melhor[0]:
-                melhor = (c, [l1, l2])
+                melhor = (c, lin)
         if melhor:
-            linhas = melhor[1]
             break
-    else:
-        fx_ = fonte_texto(26, 800)
-        linhas = quebra(texto, 50)
-    ta, _ = _altura_maiusc(ft)
-    xa, xh = _altura_maiusc(fx_)
-    eh = int(ta * 1.9)
-    passo = int(xa * 1.35)
-    h = pad + eh + 14 + passo * len(linhas) + (int(fs.size * 1.6) if fonte_txt else 0) + pad // 2
+    return melhor[1] if melhor else None
+
+
+def cartao_largo(titulo, texto, fonte_txt, largura=780, alt_max=None):
+    """Cartão baixo e largo (pro lugar da faixa): título numa etiqueta amarela, o fato em até 3 linhas e a
+    fonte, nunca abaixo da letra mínima. Sem altura pra fonte embaixo, ela sobe pra linha do título. Se nem
+    assim couber, sai na letra mínima e img.info["alt_ok"] fica False (o medir.py reprova: corte palavras)."""
+    pad = 14
+    tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
+    mede = lambda t, f: tmp.textbbox((0, 0), t, font=f)[2]   # noqa: E731
+    ws = texto.split()
+    ft, fs = fonte(36), fonte_texto(MIN_LETRA, 700)
+    _, th_ = _altura_maiusc(ft)
+    eh = int(th_ * 2.0)
+    tw = mede(titulo.upper(), ft) + 36
+    fonte_lin = ("Fonte: " + fonte_txt) if fonte_txt else ""
+    lin_fonte = _corte_medido(fonte_lin.split(), fs, largura - 2 * pad, 2) if fonte_lin else []
+    fonte_no_topo_cabe = bool(fonte_lin) and tw + 24 + mede(fonte_lin, fs) <= largura - 2 * pad
+    alt_max = None if alt_max is None else alt_max - 12          # a sombra de baixo (a margem transparente pode sobrar)
+    escolha = None
+    tentativas = [(t_, True) for t_ in range(54, MIN_FATO - 1, -2)] + [(MIN_FATO, False)]
+    for tam_, estr in tentativas:                # primeiro sem quebra feia (linha acabando em "de"); só no fim aceita
+        fx_ = fonte_texto(tam_, 800)
+        linhas = _corte_medido(ws, fx_, largura - 2 * pad, 3, estrito=estr)
+        if not linhas:
+            continue
+        xa, _ = _altura_maiusc(fx_)
+        passo = int(tam_ * 1.12)
+        base = pad + eh + 10 + passo * len(linhas) + pad
+        alt_baixo = int(fs.size * 1.2) * len(lin_fonte) + 6 if lin_fonte else 0
+        for topo in ((False, True) if fonte_no_topo_cabe else (False,)):
+            h = base + (0 if topo else alt_baixo)
+            if escolha is None or (escolha[4] > (alt_max or 0) and h < escolha[4]) or alt_max is None or h <= alt_max:
+                escolha = (fx_, linhas, xa, passo, h, topo)
+            if alt_max is None or h <= alt_max:
+                break
+        if alt_max is None or escolha[4] <= alt_max:
+            break
+    if escolha is None:
+        fx_ = fonte_texto(MIN_FATO, 800)
+        linhas = quebra(texto, 30)
+        xa, _ = _altura_maiusc(fx_)
+        passo = int(MIN_FATO * 1.12)
+        escolha = (fx_, linhas, xa, passo, pad + eh + 10 + passo * len(linhas) + pad, fonte_no_topo_cabe)
+    fx_, linhas, xa, passo, h, topo = escolha
     img = Image.new("RGBA", (largura, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([0, 0, largura - 1, h - 1], radius=CANTO, fill=BRANCO + (255,), outline=ESCURO + (255,), width=CONTORNO)
-    tw = tmp.textbbox((0, 0), titulo.upper(), font=ft)[2] + 36
     d.rounded_rectangle([pad, pad, pad + tw, pad + eh], radius=10, fill=AMARELO + (255,))
     _txt_meio(d, pad + tw / 2, pad + eh / 2, titulo.upper(), ft, PRETO)
-    y = pad + eh + 14
+    if topo:
+        fa, _ = _altura_maiusc(fs)
+        d.text((largura - pad, pad + eh / 2 + fa / 2), fonte_lin, font=fs, fill=(80, 82, 88), anchor="rs")
+    y = pad + eh + 10
     for ln in linhas:
-        d.text((pad, y + xa), ln, font=fx_, fill=PRETO, anchor="ls")
+        d.text((pad, y + xa + (passo - xa) // 2 - 2), ln, font=fx_, fill=PRETO, anchor="ls")
         y += passo
-    if fonte_txt:
-        d.text((pad, y + int(fs.size * 1.1)), "Fonte: " + fonte_txt, font=fs, fill=(90, 92, 98), anchor="ls")
-    return _sombra(img, desl=6, raio=8)[0]
+    if not topo:
+        y += 6
+        for ln in lin_fonte:
+            d.text((pad, y + int(fs.size * 0.9)), ln, font=fs, fill=(80, 82, 88), anchor="ls")
+            y += int(fs.size * 1.2)
+    out, pad_s = _sombra(img, desl=6, raio=8)
+    out.info["pad"] = pad_s - 6
+    out.info["letra_min"] = min(fx_.size, fs.size if fonte_lin else 999, ft.size)
+    out.info["alt_ok"] = alt_max is None or h <= alt_max
+    return out
 
 
 def carimbo(texto, tam=120, cor=VERMELHO):
@@ -737,7 +795,7 @@ def faixa_tv(etiqueta, linhas, largura, prog=1.0, tam_max=100, tam_min=48):
     passo = int(alt_acento * 1.32)
     resp = int(alt_acento * 0.55)                      # respiro igual em cima e embaixo
     h_faixa = 2 * resp + passo * (len(linhas) - 1) + alt_acento + 2 * CONTORNO
-    fe = fonte(max(32, int(tam * 0.42)))
+    fe = fonte(max(MIN_LETRA + 2, int(tam * 0.42)))
     ea, _ = _altura_maiusc(fe)
     et = (etiqueta or "").upper()
     tmp = ImageDraw.Draw(Image.new("L", (10, 10)))
@@ -766,7 +824,9 @@ def faixa_tv(etiqueta, linhas, largura, prog=1.0, tam_max=100, tam_min=48):
         _txt_meio(de, ew / 2, eh / 2, et, fe, BRANCO)
         if ex + ew > 0:
             img.alpha_composite(etq, (max(ex, 0), 0), (max(-ex, 0), 0))
-    return _sombra(img)
+    out, sp = _sombra(img)
+    out.info["letra_min"] = min(fe.size, tam)
+    return out, sp
 
 
 def bolinha(rosto_rgb, diam, falando=0.0, entrada=1.0, t=0.0):
@@ -811,12 +871,12 @@ def pergunta_final(pergunta, lados, prog, largura, titulo="E VOCÊ?", chamada="R
     aa, ah = _altura_maiusc(fp)
     passo = int(aa * 1.3)
     lados = [str(x).upper() for x in (lados or [])][:2]
-    fl = fonte_texto(34, 900) if lados else None
+    fl = fonte_texto(38, 900) if lados else None
     if lados:
-        fl = ajusta_fonte(lados, (largura - 3 * pad) // 2 - 36, 40, 26)
+        fl = ajusta_fonte(lados, (largura - 3 * pad) // 2 - 36, 44, MIN_LETRA + 4)
     bh = int(fl.size * 2.1) if lados else 0
-    fc = fonte_texto(26, 800)
-    ft = fonte(30)
+    fc = fonte_texto(MIN_LETRA + 4, 800)
+    ft = fonte(MIN_LETRA + 4)
     ta, _ = _altura_maiusc(ft)
     eh = int(ta * 2.0) + 2 * CONTORNO
     topo = eh // 2
@@ -846,7 +906,9 @@ def pergunta_final(pergunta, lados, prog, largura, titulo="E VOCÊ?", chamada="R
             _txt_meio(d, x0 + desl + cw / 2, y + bh / 2, lado, fl, BRANCO)
         y += bh + 26
     _txt_meio(d, largura / 2, y + 14, chamada, fc, (70, 72, 78))
-    return _sombra(img)[0]
+    out = _sombra(img)[0]
+    out.info["letra_min"] = min([fp.size, fc.size, ft.size] + ([fl.size] if lados else []))
+    return out
 
 
 def legenda_fixa(palavras, atual, tam=74, t_palavra=1.0):

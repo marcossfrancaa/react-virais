@@ -212,7 +212,10 @@ Tudo aqui é medido pelo programa (`tools/rosto.py` + `tools/bolinha.py`), não 
 - **Faixa grande**: letra da etiqueta e da pergunta na maior que couber na largura da zona segura (fonte
   condensada), pergunta inteira desde o 1º quadro.
 - **Cartão no lugar da faixa**: se o cartão não cabe sem tampar rosto, ele entra largo e baixo no lugar da
-  faixa (a faixa sai e volta), com o fato em até 2 linhas e a fonte embaixo.
+  faixa (a faixa sai e volta), com o fato em até 3 linhas e a fonte embaixo.
+- **Letra mínima**: nenhum texto na tela abaixo de 34 px (num quadro 1080x1920); o fato do cartão, no mínimo
+  42 px. O cartão nunca encolhe abaixo disso: se não couber, o `medir.py` dá FALHA e você corta palavras
+  (o fato em uma frase curta, ex.: "6 dias de trabalho, 1 de folga e até 44 horas por semana.").
 - **Abertura**: no layout bolinha, a abertura é o auge do original já com a faixa e a bolinha (sem tela crua
   e sem rebobinar). O que o original fala na abertura vai em `"abertura_texto"`, pra legenda sair com a
   grafia certa; nos clipes, o mesmo com `"texto"`.

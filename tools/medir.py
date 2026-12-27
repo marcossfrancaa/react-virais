@@ -281,6 +281,16 @@ def main():
     r(AVISO if trocas else OK, "legenda conferida", (f"{len(trocas)} palavra(s) do whisper trocadas pelo seu texto; "
       "confira render/legenda.txt") if trocas else "texto da legenda em render/legenda.txt")
 
+    # ---- letra mínima: todo texto na tela legível no celular (px num quadro 1080x1920)
+    letras = reg.get("letras") or {}
+    if letras:
+        MIN_LETRA = 34
+        peq = {k: v for k, v in letras.items() if v < MIN_LETRA}
+        r(FALHA if peq else OK, "letra mínima",
+          ("; ".join(f"{k}: {v:.0f}px" for k, v in peq.items()) + f" (mínimo {MIN_LETRA}px): corte palavras do texto "
+           "pra caber com letra maior") if peq else
+          f"todo texto com {MIN_LETRA}px ou mais (menor: {min(letras, key=letras.get)}, {min(letras.values()):.0f}px)")
+
     # ---- tela cheia: nada de barra lisa (preta ou de uma cor só) sobrando em cima, embaixo ou dos lados
     def barra_lisa(arq, n=10):
         dur_ = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", arq],

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2026.12.27.3
+- **Letra mínima no celular**: `medir.py` dá FALHA se qualquer texto na tela (faixa, legenda, cartão, pergunta final) ficar abaixo de 34 px num quadro 1080x1920. O render anota a menor letra de cada peça em `eventos.json`.
+- **Cartão do meio maior**: o fato do cartão largo vai de 54 a 42 px, em até 3 linhas sem quebra feia (linha acabando em "de" só em último caso), e a fonte em 34 px; a sombra não conta na altura. Se não couber com a letra mínima, corte palavras.
+- Pergunta final: etiqueta, botões e "responde nos comentários" maiores.
+
 ## 2026.12.27.2
 Correções no layout bolinha achadas olhando os quadros no tamanho do celular.
 - **Tela cheia, sem parte preta**: o original cobre 1080x1920 do primeiro ao último quadro (zoom leve pelo rosto, depois o topo estendido com o fundo do próprio vídeo, emenda suave). Nunca barra lisa.

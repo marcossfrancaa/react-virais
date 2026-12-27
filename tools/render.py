@@ -432,6 +432,10 @@ def main():
     replay_img = fx.pilula("REPLAY 0.5x", 36, fundo=fx.PRETO)
     cartoes, carimbos, pontos, notas, selos_img = {}, {}, {}, {}, {}
     cartoes_largos = {}
+    letras = {}                                   # menor letra de cada peça na tela (px no quadro 1080x1920)
+
+    def anota_letra(nome, px):
+        letras[nome] = round(min(letras.get(nome, 999), px), 1)
     selos_ate = []                     # placar: selos já mostrados até cada bloco
     LARG_PECA = 760 if tela == "vertical" else 900
     ENC_CAIXA = 0.35
@@ -939,17 +943,24 @@ def main():
                 if bol and bol["por_bloco"][k].get("faixa_cede"):
                     cc = it["cartao"]
                     c = cartoes_largos.get(k) or cartoes_largos.setdefault(
-                        k, fx.cartao_largo(cc["titulo"], cc["texto"], cc.get("fonte", ""), L.seguro[2] - L.seguro[0] - 48))
+                        k, fx.cartao_largo(cc["titulo"], cc["texto"], cc.get("fonte", ""), L.seguro[2] - L.seguro[0] - 70,
+                                           fundo_livre - livre_y0 - 20))
+                    if os.environ.get("BOLINHA_DEBUG"):
+                        print("cartão largo", k, c.size, fundo_livre - livre_y0 - 20, c.info)
                 tc = it["cartao"].get("em", 0.6)
                 ate = it["cartao"].get("ate", b["dur"] - 0.2)
                 if tc <= tl <= ate:
                     alt_disp = fundo_livre - livre_y0 - 20
-                    esc = min(1.0, alt_disp / c.height) * fx.pop(tl - tc)
+                    ps_ = c.info.get("pad", 0)               # margem transparente da sombra não conta na altura
+                    e0 = min(1.0, alt_disp / max(c.height - 2 * ps_, 1))
+                    esc = e0 * fx.pop(tl - tc)
                     sai = 1 - fx.suave((tl - (ate - 0.25)) / 0.25) if tl > ate - 0.25 else 1
                     bx = fx.cola(quadro, c, (max(px0, L.seguro[0]) + min(px1, L.seguro[2])) // 2,
-                                 livre_y0 + 10 + c.height * min(1.0, alt_disp / c.height) / 2, esc, sai)
+                                 livre_y0 + 10 + (c.height - 2 * ps_) * e0 / 2, esc, sai)
                     if bx:
                         textos.append(("cartao", t, bx))
+                        if "letra_min" in c.info:
+                            anota_letra("cartão do bloco %d" % (k + 1), c.info["letra_min"] * e0)
                         cards_bx.append(bx)
             if k in carimbos and not final_on:
                 tc = it.get("carimbo_em", max(b["dur"] - 1.6, 0.3))
@@ -987,6 +998,8 @@ def main():
                         y_top = bol["box"][3] + 40 if bol["box"][3] < L.H * 0.5 else L.seguro[1] + 40
                         y_bot = L.seguro[3] if bol["box"][1] > L.H * 0.5 or bol["box"][3] < L.H * 0.5 else bol["box"][1] - 30
                         e_ = min(1.0, (y_bot - y_top) / pa.height)
+                        if tl - tq > 0.5 and "letra_min" in pa.info:
+                            anota_letra("pergunta final", pa.info["letra_min"] * e_)
                         bx = fx.cola(quadro, pa, (L.seguro[0] + L.seguro[2]) // 2, (y_top + y_bot) / 2,
                                      e_ * (0.94 + 0.06 * fx.sai_rapido((tl - tq) / 0.3)), min(1.0, (tl - tq + 0.05) / 0.2))
                     else:
@@ -1050,6 +1063,7 @@ def main():
                 bx = fx.cola(quadro, fimg, (fbx[0] + fbx[2]) / 2, fbx[1] - sp_ + fimg.height / 2, 1.0, 1 - sai_f)
                 if bx:
                     textos.append(("faixa", t, fbx))
+                    anota_letra("faixa", fimg.info.get("letra_min", 999))
             fal = 0.0
             if b["tipo"] == "eu" and b.get("audio") == eu and b["de"] is not None:
                 ii = int((b["de"] + tl) * voz_hz)
@@ -1087,6 +1101,7 @@ def main():
                         lx, larg = (a0 + a1) // 2, min(a1 - a0 - 40, 1200)
                     if bol:
                         img = fx.legenda_fixa(g, atual, TAM_LEG_BOL, t - ts[atual][0])
+                        anota_letra("legenda", TAM_LEG_BOL)
                     else:
                         img = fx.legenda(g, atual, larg, 86 if tela == "vertical" else 74, t - ts[atual][0])
                     if img.width > larg and not bol:                 # palavra comprida: encolhe pra não sair da zona segura
@@ -1161,7 +1176,7 @@ def main():
            "textos": [(k, round(t, 2), list(map(int, bx))) for k, t, bx in textos[::3]],
            "capa": cfg.get("capa", ""), "caixa": linhas_caixa, "plataformas": plataformas.lista(cfg),
            "saidas": [os.path.relpath(s, raiz) for s in saidas], "capas": [os.path.relpath(s, raiz) for s in salvas],
-           "legenda_trocas": legenda_trocas, "final": {"bloco": k_final, "t": t_final},
+           "legenda_trocas": legenda_trocas, "letras": letras, "final": {"bloco": k_final, "t": t_final},
            "bolinha": ({"box": bol["box"], "centro": bol["centro"], "D": bol["D"], "recorte": bol["recorte"],
                         "nota": bol["nota"], "rostos": [list(map(int, r)) for r in bol["rostos"]],
                         "rostos_bloco": [[list(map(int, r)) for r in pb["rostos"]] for pb in bol["por_bloco"]],
